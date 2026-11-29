@@ -54,7 +54,7 @@ tests/        tests unitarios
 | Etapa | Estado |
 |---|---|
 | E0 Base (estructura, diseño, base de datos, backup) | ✅ |
-| E1 Cuentas y movimientos | ⏳ |
+| E1 Cuentas, categorías, cotizaciones, movimientos y transferencias | ✅ |
 | E2 Reglas recurrentes | ⏳ |
 | E3 Tarjetas y cuotas | ⏳ |
 | E4 Flujo de fondos | ⏳ |

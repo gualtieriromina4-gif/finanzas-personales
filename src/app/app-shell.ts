@@ -79,6 +79,13 @@ export class FpApp extends LitElement {
           : html`<div class="notfound"><h1>Página no encontrada</h1><p><a href="#/">Volver al inicio</a></p></div>`}
       </main>
 
+      ${(() => {
+        const qa = registry.quickActions()[0];
+        return qa && !this.path.endsWith('/nuevo') && !this.path.includes('/editar')
+          ? html`<a class="fab" href="#${qa.href}" title=${qa.label} aria-label=${qa.label}>${icon(qa.icon, 26)}</a>`
+          : null;
+      })()}
+
       <nav class="bottomnav">
         ${mobileNav.map(
           (n) => html`<a href="#${n.path}" class=${this.isActive(n.path) ? 'active' : ''}>${icon(n.icon, 22)}<span>${n.label}</span></a>`,
@@ -118,11 +125,17 @@ export class FpApp extends LitElement {
     .sidebar-foot { margin-top: auto; padding: 10px 12px; font-size: 12px; color: var(--text-3); }
 
     .topbar, .bottomnav { display: none; }
+    .fab {
+      position: fixed; right: 28px; bottom: 28px; width: 56px; height: 56px; border-radius: 18px;
+      display: grid; place-items: center; background: var(--c-primary); color: var(--c-on-primary);
+      box-shadow: var(--shadow-lg); z-index: 20; transition: transform 0.15s;
+    }
+    .fab:hover { transform: translateY(-2px); }
     main { margin-left: var(--sidebar-w); min-height: 100vh; }
     .notfound { padding: 48px 24px; text-align: center; }
 
     .toasts {
-      position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 50;
+      position: fixed; right: 20px; bottom: 100px; display: flex; flex-direction: column; gap: 8px; z-index: 50;
     }
     .toast {
       display: flex; align-items: center; gap: 10px; max-width: 380px;
@@ -152,7 +165,8 @@ export class FpApp extends LitElement {
         font-size: 11px; font-weight: 600; color: var(--text-3); margin: 0; border-radius: 0; padding: 0;
       }
       .bottomnav a.active { color: var(--c-primary); background: none; }
-      .toasts { left: 12px; right: 12px; bottom: calc(var(--bottomnav-h) + 12px); }
+      .fab { right: 16px; bottom: calc(var(--bottomnav-h) + 16px + env(safe-area-inset-bottom)); }
+      .toasts { left: 12px; right: 12px; bottom: calc(var(--bottomnav-h) + 84px + env(safe-area-inset-bottom)); }
       .toast { max-width: none; }
     }
   `;

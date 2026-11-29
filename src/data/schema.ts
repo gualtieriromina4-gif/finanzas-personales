@@ -29,6 +29,17 @@ export const SCHEMA_VERSIONS: SchemaVersion[] = [
       auditLog: '&id, at, table, recordId, [table+recordId]',
     },
   },
+  {
+    version: 2,
+    description: 'E1 — Cuentas, categorías, movimientos (libro mayor) y cotizaciones',
+    stores: {
+      accounts: '&id, kind',
+      categories: '&id, kind, parentId',
+      transactions: '&id, date, type, status',
+      postings: '&id, transactionId, accountId, categoryId, date',
+      exchangeRates: '&id, date, [currency+type+date]',
+    },
+  },
 ];
 
 export const CURRENT_SCHEMA_VERSION = SCHEMA_VERSIONS[SCHEMA_VERSIONS.length - 1].version;

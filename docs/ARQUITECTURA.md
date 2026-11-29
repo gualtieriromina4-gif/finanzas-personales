@@ -1,6 +1,6 @@
 # Arquitectura — App de Finanzas Personales
 
-Estado: **aprobada** (29/11/2026). E0 construida, pendiente de aprobación.
+Estado: **aprobada** (29/11/2026). E0 aprobada; E1 construida, pendiente de aprobación.
 
 ---
 
@@ -159,5 +159,16 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 
 | Etapa | Estado |
 |---|---|
-| E0 Base | Construida (30 tests OK), pendiente de aprobación y de subir a GitHub |
-| E1 en adelante | Pendientes |
+| E0 Base | Aprobada y publicada |
+| E1 Cuentas y movimientos | Construida (36 tests OK), pendiente de aprobación |
+| E2 en adelante | Pendientes |
+
+App publicada: https://gualtieriromina4-gif.github.io/finanzas-personales/
+Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
+
+### Notas de implementación E1
+- Esquema v2: tablas `accounts`, `categories`, `transactions`, `postings` (líneas del asiento), `exchangeRates`.
+- Saldo inicial de cada cuenta guardado en la cuenta (en pasivos: deuda positiva); el resto sale de las líneas.
+- Gastos con tarjeta ya se pueden cargar contra una cuenta "Tarjeta de crédito" (pasivo). Cierre, vencimiento y cuotas llegan en E3.
+- Categorías sugeridas creadas automáticamente la primera vez; se archivan, no se borran.
+- Valuación de USD con la cotización más reciente del tipo elegido (MEP por defecto).

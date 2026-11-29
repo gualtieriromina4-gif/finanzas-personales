@@ -21,6 +21,10 @@ export interface Settings {
   /** Días sin backup a partir de los cuales se muestra alerta. */
   backupReminderDays: number;
   lastBackupAt: string | null;
+  /** Tipo de cotización para valuar dólares en pesos. */
+  defaultRateType: 'oficial' | 'mep' | 'blue' | 'tarjeta';
+  /** Marca interna: categorías sugeridas ya creadas. */
+  categoriesSeeded: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -32,6 +36,8 @@ export const DEFAULT_SETTINGS: Settings = {
   assumedMonthlyInflation: 2,
   backupReminderDays: 7,
   lastBackupAt: null,
+  defaultRateType: 'mep',
+  categoriesSeeded: false,
 };
 
 interface SettingRow {
@@ -62,7 +68,7 @@ export async function setSetting<K extends keyof Settings>(key: K, value: Settin
     const before = await db.table('settings').get(key);
     await db.table('settings').put({ key, value, updatedAt: nowISO() });
     // El sello del último backup no se audita para no llenar el historial.
-    if (key !== 'lastBackupAt') await writeAudit('settings', key, before ? 'update' : 'create', before?.value ?? null, value);
+    if (key !== 'lastBackupAt' && key !== 'categoriesSeeded') await writeAudit('settings', key, before ? 'update' : 'create', before?.value ?? null, value);
   });
   cache = { ...getSettings(), [key]: value };
   emit('settings:changed', { key });

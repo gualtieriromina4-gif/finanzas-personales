@@ -6,6 +6,10 @@
  */
 import type { AppModule } from '../app/registry';
 import { dashboardModule } from './dashboard';
+import { accountsModule } from './accounts';
+import { transactionsModule } from './transactions';
+import { categoriesModule } from './categories';
+import { fxModule } from './fx';
 import { settingsModule } from './settings';
 
-export const MODULES: AppModule[] = [dashboardModule, settingsModule];
+export const MODULES: AppModule[] = [dashboardModule, transactionsModule, accountsModule, categoriesModule, fxModule, settingsModule];

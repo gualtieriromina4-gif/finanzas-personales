@@ -11,7 +11,7 @@ export const sharedStyles = css`
   p { margin: 0; }
   a { color: var(--c-primary); }
 
-  .page { padding: 24px; max-width: 1180px; margin: 0 auto; }
+  .page { padding: 24px 24px 100px; max-width: 1180px; margin: 0 auto; }
   .page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
   .page-header .sub { color: var(--text-2); margin-top: 4px; }
 
@@ -38,6 +38,23 @@ export const sharedStyles = css`
   .muted { color: var(--text-2); }
   .small { font-size: 13px; }
   .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+  .pos { color: var(--c-success); }
+  .neg { color: var(--c-danger); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
+  .seg { display: inline-flex; background: var(--surface-2); border-radius: 11px; padding: 3px; gap: 2px; }
+  .seg button { font: inherit; font-size: 14px; font-weight: 600; border: 0; background: transparent; color: var(--text-2); padding: 7px 14px; border-radius: 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .seg button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+  .seg button svg { width: 16px; height: 16px; }
+  .icon-btn { border: 0; background: transparent; color: var(--text-2); width: 38px; height: 38px; border-radius: 10px; display: inline-grid; place-items: center; cursor: pointer; }
+  .icon-btn:hover { background: var(--surface-2); color: var(--text); }
+  .list-row { display: flex; align-items: center; gap: 12px; padding: 11px 4px; border-bottom: 1px solid var(--border); text-decoration: none; color: inherit; cursor: pointer; }
+  .list-row:last-child { border-bottom: none; }
+  .list-row:hover { background: var(--surface-2); border-radius: 8px; }
+  .list-row .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .list-row .main .t { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list-row .main .s { font-size: 13px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list-row .amt { text-align: right; font-weight: 600; white-space: nowrap; }
+  .error { color: var(--c-danger); font-size: 13px; }
   .divider { height: 1px; background: var(--border); margin: 6px 0; }
 
   .btn {

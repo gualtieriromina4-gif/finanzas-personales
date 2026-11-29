@@ -60,6 +60,14 @@ export interface SearchProvider {
   search: (query: string) => Promise<SearchResult[]>;
 }
 
+/** Acción rápida (botón flotante "+" del shell). */
+export interface QuickAction {
+  label: string;
+  icon: string;
+  href: string;
+  order: number;
+}
+
 export interface AppModule {
   id: string;
   name: string;
@@ -70,6 +78,7 @@ export interface AppModule {
   widgets?: DashboardWidget[];
   alerts?: AlertProvider[];
   search?: SearchProvider[];
+  quickActions?: QuickAction[];
   /** Inicialización opcional (ej. suscribirse a eventos). */
   init?: () => Promise<void> | void;
 }
@@ -88,6 +97,7 @@ export const registry = {
   widgets: () => modules.flatMap((m) => m.widgets ?? []).sort((a, b) => a.order - b.order),
   alertProviders: () => modules.flatMap((m) => m.alerts ?? []),
   searchProviders: () => modules.flatMap((m) => m.search ?? []),
+  quickActions: () => modules.flatMap((m) => m.quickActions ?? []).sort((a, b) => a.order - b.order),
 };
 
 const LEVEL_ORDER: Record<AlertLevel, number> = { danger: 0, warning: 1, info: 2, success: 3 };

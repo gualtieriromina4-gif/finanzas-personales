@@ -10,6 +10,7 @@ import { on, toast } from '../../core/events';
 import { sharedStyles } from '../../ui/shared-styles';
 import { icon } from '../../ui/icons';
 import { confirmDialog } from '../../ui/dialog';
+import { registry } from '../../app/registry';
 
 const ACTION_LABEL: Record<string, string> = {
   create: 'Alta',
@@ -177,6 +178,16 @@ export class FpSettings extends LitElement {
         </div>
 
         <div class="grid">
+          ${(() => {
+            const extra = registry.nav().filter((n) => !n.mobile);
+            return extra.length
+              ? html`<section class="card span-12 more">
+                  <div class="card-head"><h2>Configuración de datos</h2></div>
+                  <div class="links">${extra.map((n) => html`<a class="btn" href="#${n.path}">${icon(n.icon, 17)} ${n.label}</a>`)}</div>
+                </section>`
+              : null;
+          })()}
+
           <section class="card span-6">
             <div class="card-head"><h2>General</h2></div>
             <div class="form-grid">
@@ -285,6 +296,7 @@ export class FpSettings extends LitElement {
     sharedStyles,
     css`
       .between { justify-content: space-between; }
+      .links { display: flex; gap: 8px; flex-wrap: wrap; }
       .explain { margin-bottom: 14px; max-width: 640px; }
       .remind { margin-top: 16px; max-width: 280px; }
       label.btn { position: relative; }
