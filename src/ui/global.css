@@ -1,0 +1,111 @@
+/*
+ * Sistema de diseño — tokens globales.
+ * Las variables CSS atraviesan el Shadow DOM de los componentes,
+ * así que cambiar un token acá cambia toda la app.
+ *
+ * Colores semánticos (usar SIEMPRE estos, nunca colores sueltos):
+ *   --c-danger   vencimientos, saldos negativos, presupuesto excedido
+ *   --c-warning  alertas, cosas por atender
+ *   --c-info     inconsistencias (conciliación, datos dudosos)
+ *   --c-success  objetivos cumplidos, todo en orden
+ */
+:root {
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-num: 'Inter', ui-monospace, 'SF Mono', 'Roboto Mono', monospace;
+
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-2: #f0f2f6;
+  --border: #e2e6ec;
+  --text: #17202e;
+  --text-2: #556072;
+  --text-3: #8a94a6;
+
+  --c-primary: #1f6f68;
+  --c-primary-hover: #185a54;
+  --c-primary-soft: #e3f1ef;
+  --c-on-primary: #ffffff;
+
+  --c-danger: #c8372d;
+  --c-danger-soft: #fdecea;
+  --c-warning: #b7791f;
+  --c-warning-soft: #fdf3e1;
+  --c-info: #6b4fbb;
+  --c-info-soft: #f0ebfb;
+  --c-success: #2f8a4c;
+  --c-success-soft: #e6f4ea;
+
+  --radius: 14px;
+  --radius-sm: 9px;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06);
+  --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.16);
+
+  --sidebar-w: 248px;
+  --topbar-h: 56px;
+  --bottomnav-h: 64px;
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: #0f141b;
+  --surface: #171e27;
+  --surface-2: #1e2632;
+  --border: #2a3441;
+  --text: #e8edf3;
+  --text-2: #a3adbb;
+  --text-3: #6f7a8a;
+
+  --c-primary: #4cb5aa;
+  --c-primary-hover: #63c7bc;
+  --c-primary-soft: #16302e;
+  --c-on-primary: #08201d;
+
+  --c-danger: #f0695e;
+  --c-danger-soft: #3a1d1b;
+  --c-warning: #e3a944;
+  --c-warning-soft: #362a14;
+  --c-info: #a58cf0;
+  --c-info-soft: #2a2343;
+  --c-success: #5cc27a;
+  --c-success-soft: #18311f;
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
+
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Diálogos de confirmación (light DOM) */
+dialog.fp-dialog {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+  padding: 22px;
+  width: min(440px, calc(100vw - 32px));
+}
+dialog.fp-dialog::backdrop { background: rgba(10, 15, 25, 0.45); }
+dialog.fp-dialog h2 { margin: 0 0 8px; font-size: 18px; }
+dialog.fp-dialog p { margin: 0 0 20px; color: var(--text-2); white-space: pre-line; }
+dialog.fp-dialog .actions { display: flex; gap: 8px; justify-content: flex-end; }
+dialog.fp-dialog button {
+  font: inherit; font-weight: 600; border-radius: var(--radius-sm); padding: 9px 16px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+}
+dialog.fp-dialog button.primary { background: var(--c-primary); border-color: var(--c-primary); color: var(--c-on-primary); }
+dialog.fp-dialog button.danger { background: var(--c-danger); border-color: var(--c-danger); color: #fff; }

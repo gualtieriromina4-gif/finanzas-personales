@@ -1,0 +1,161 @@
+import { LitElement, html, css } from 'lit';
+import { registry } from './registry';
+import { currentPath, resolve, startRouter } from './router';
+import { on, type AppEvents } from '../core/events';
+import { icon } from '../ui/icons';
+
+interface Toast {
+  id: number;
+  message: string;
+  kind: NonNullable<AppEvents['toast']['kind']>;
+}
+
+export class FpApp extends LitElement {
+  static properties = {
+    path: { state: true },
+    toasts: { state: true },
+  };
+
+  declare path: string;
+  declare toasts: Toast[];
+  private toastSeq = 0;
+
+  constructor() {
+    super();
+    this.path = currentPath();
+    this.toasts = [];
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    startRouter(() => {
+      this.path = currentPath();
+      window.scrollTo(0, 0);
+    });
+    on('toast', ({ message, kind = 'info' }) => {
+      const t = { id: ++this.toastSeq, message, kind };
+      this.toasts = [...this.toasts, t];
+      setTimeout(() => (this.toasts = this.toasts.filter((x) => x.id !== t.id)), 4200);
+    });
+  }
+
+  private isActive(itemPath: string): boolean {
+    if (itemPath === '/') return this.path === '/';
+    return this.path === itemPath || this.path.startsWith(itemPath + '/');
+  }
+
+  render() {
+    const match = resolve(this.path);
+    const nav = registry.nav();
+    const mobileNav = nav.filter((n) => n.mobile).slice(0, 5);
+    const title = match?.route.title ?? 'No encontrado';
+    document.title = `${title} · Finanzas`;
+
+    return html`
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="logo">${icon('wallet', 20)}</div>
+          <div>
+            <div class="brand-name">Finanzas</div>
+            <div class="brand-sub">Gestión personal</div>
+          </div>
+        </div>
+        <nav>
+          ${nav.map(
+            (n) => html`<a href="#${n.path}" class=${this.isActive(n.path) ? 'active' : ''}>${icon(n.icon, 19)}<span>${n.label}</span></a>`,
+          )}
+        </nav>
+        <div class="sidebar-foot">v${__APP_VERSION__} · datos locales</div>
+      </aside>
+
+      <header class="topbar">
+        <div class="logo sm">${icon('wallet', 17)}</div>
+        <span>${title}</span>
+      </header>
+
+      <main>
+        ${match
+          ? match.route.render(match.params)
+          : html`<div class="notfound"><h1>Página no encontrada</h1><p><a href="#/">Volver al inicio</a></p></div>`}
+      </main>
+
+      <nav class="bottomnav">
+        ${mobileNav.map(
+          (n) => html`<a href="#${n.path}" class=${this.isActive(n.path) ? 'active' : ''}>${icon(n.icon, 22)}<span>${n.label}</span></a>`,
+        )}
+      </nav>
+
+      <div class="toasts" role="status" aria-live="polite">
+        ${this.toasts.map((t) => html`<div class="toast ${t.kind}">${icon(t.kind === 'success' ? 'check' : t.kind === 'info' ? 'info' : 'alert', 18)}<span>${t.message}</span></div>`)}
+      </div>
+    `;
+  }
+
+  static styles = css`
+    :host { display: block; min-height: 100vh; }
+    *, *::before, *::after { box-sizing: border-box; }
+    a { text-decoration: none; color: inherit; }
+
+    .sidebar {
+      position: fixed; inset: 0 auto 0 0; width: var(--sidebar-w);
+      background: var(--surface); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; padding: 18px 12px; z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 4px 10px 22px; }
+    .logo {
+      width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+      background: var(--c-primary); color: var(--c-on-primary);
+    }
+    .logo.sm { width: 30px; height: 30px; border-radius: 8px; }
+    .brand-name { font-weight: 700; font-size: 16px; }
+    .brand-sub { font-size: 12px; color: var(--text-3); }
+    nav a {
+      display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-radius: 9px;
+      color: var(--text-2); font-weight: 550; font-size: 14px; margin-bottom: 2px;
+    }
+    nav a:hover { background: var(--surface-2); color: var(--text); }
+    nav a.active { background: var(--c-primary-soft); color: var(--c-primary); }
+    .sidebar-foot { margin-top: auto; padding: 10px 12px; font-size: 12px; color: var(--text-3); }
+
+    .topbar, .bottomnav { display: none; }
+    main { margin-left: var(--sidebar-w); min-height: 100vh; }
+    .notfound { padding: 48px 24px; text-align: center; }
+
+    .toasts {
+      position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 50;
+    }
+    .toast {
+      display: flex; align-items: center; gap: 10px; max-width: 380px;
+      background: var(--text); color: var(--bg); padding: 11px 15px; border-radius: 11px;
+      box-shadow: var(--shadow-lg); font-size: 14px; animation: in 0.2s ease-out;
+    }
+    .toast.success svg { color: var(--c-success); }
+    .toast.warning svg { color: var(--c-warning); }
+    .toast.danger svg { color: var(--c-danger); }
+    @keyframes in { from { transform: translateY(8px); opacity: 0; } }
+
+    @media (max-width: 900px) {
+      .sidebar { display: none; }
+      main { margin-left: 0; padding-top: var(--topbar-h); padding-bottom: calc(var(--bottomnav-h) + env(safe-area-inset-bottom)); }
+      .topbar {
+        display: flex; align-items: center; gap: 10px; position: fixed; inset: 0 0 auto 0; height: var(--topbar-h);
+        padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--border); z-index: 10;
+        font-weight: 650; font-size: 16px;
+      }
+      .bottomnav {
+        display: flex; position: fixed; inset: auto 0 0 0; height: calc(var(--bottomnav-h) + env(safe-area-inset-bottom));
+        padding-bottom: env(safe-area-inset-bottom);
+        background: var(--surface); border-top: 1px solid var(--border); z-index: 10;
+      }
+      .bottomnav a {
+        flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+        font-size: 11px; font-weight: 600; color: var(--text-3); margin: 0; border-radius: 0; padding: 0;
+      }
+      .bottomnav a.active { color: var(--c-primary); background: none; }
+      .toasts { left: 12px; right: 12px; bottom: calc(var(--bottomnav-h) + 12px); }
+      .toast { max-width: none; }
+    }
+  `;
+}
+
+customElements.define('fp-app', FpApp);

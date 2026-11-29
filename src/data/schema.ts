@@ -1,0 +1,37 @@
+/**
+ * Esquema versionado de la base local.
+ *
+ * REGLA: nunca modificar una versión ya publicada. Cada etapa que necesite
+ * tablas o índices nuevos AGREGA una versión al final de SCHEMA_VERSIONS.
+ * Dexie aplica las migraciones pendientes al abrir la app, sin perder datos.
+ *
+ * Diseño relacional (una tabla por entidad, referencias por id) para que la
+ * migración futura a SQLite sea 1 a 1.
+ *
+ * Sintaxis de índices Dexie: primera clave = clave primaria ("&" = única),
+ * el resto son índices secundarios.
+ */
+
+export interface SchemaVersion {
+  version: number;
+  description: string;
+  stores: Record<string, string | null>;
+  /** Transformación de datos opcional al migrar a esta versión. */
+  upgrade?: (tx: import('dexie').Transaction) => Promise<void>;
+}
+
+export const SCHEMA_VERSIONS: SchemaVersion[] = [
+  {
+    version: 1,
+    description: 'E0 — Base: configuración y log de auditoría',
+    stores: {
+      settings: '&key',
+      auditLog: '&id, at, table, recordId, [table+recordId]',
+    },
+  },
+];
+
+export const CURRENT_SCHEMA_VERSION = SCHEMA_VERSIONS[SCHEMA_VERSIONS.length - 1].version;
+
+/** Tablas que no se auditan (evita recursión y ruido). */
+export const NON_AUDITED_TABLES = new Set(['auditLog']);
