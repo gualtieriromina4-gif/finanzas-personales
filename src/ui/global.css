@@ -102,6 +102,8 @@ dialog.fp-dialog {
 dialog.fp-dialog::backdrop { background: rgba(10, 15, 25, 0.45); }
 dialog.fp-dialog h2 { margin: 0 0 8px; font-size: 18px; }
 dialog.fp-dialog p { margin: 0 0 20px; color: var(--text-2); white-space: pre-line; }
+dialog.fp-dialog .fp-dialog-input { display: block; width: 100%; margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font: inherit; background: var(--surface); color: var(--text); }
+dialog.fp-dialog .fp-dialog-error { color: var(--c-danger); font-size: 13px; min-height: 18px; margin-bottom: 8px; }
 dialog.fp-dialog .actions { display: flex; gap: 8px; justify-content: flex-end; }
 dialog.fp-dialog button {
   font: inherit; font-weight: 600; border-radius: var(--radius-sm); padding: 9px 16px; cursor: pointer;

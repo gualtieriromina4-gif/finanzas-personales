@@ -67,3 +67,5 @@ tests/        tests unitarios
 | E11 Documentos y buscador | ✅ |
 | E12 PDF de tarjetas y conciliación | ✅ |
 | E13 Informes y salud financiera | ✅ |
+| E14 Seguridad: PIN, backup cifrado y automático, primeros pasos | ✅ |
+| E15 Ordenar movimientos (recategorizar en lote, reglas por comercio) | ⏳ |

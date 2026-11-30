@@ -1,6 +1,6 @@
 # Arquitectura — App de Finanzas Personales
 
-Estado: **aprobada** (29/11/2026). E0–E12 aprobadas; E13 construida, pendiente de aprobación. Con E13 se completa el plan original. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
+Estado: **aprobada** (29/11/2026). E0–E13 aprobadas (con E13 se completó el plan original); E14 construida, pendiente de aprobación. Etapas extra: E14 Seguridad y puesta a punto, E15 Ordenar movimientos. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
 
 ---
 
@@ -147,6 +147,8 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 | E11 Documentos y buscador | Adjuntos y búsqueda global |
 | E12 PDF y conciliación | Parsers por banco, inconsistencias, tarjetas en USD |
 | E13 Informes y salud financiera | Gráficos e indicadores |
+| E14 Seguridad y puesta a punto | PIN, backup cifrado y automático, primeros pasos (extra) |
+| E15 Ordenar movimientos | Recategorizar en lote, reglas automáticas por comercio (extra) |
 
 ## 11. Decisiones tomadas (29/11/2026)
 
@@ -171,7 +173,8 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 | E10 Presupuestos | Aprobada y publicada |
 | E11 Documentos y buscador | Aprobada y publicada |
 | E12 PDF y conciliación | Aprobada y publicada |
-| E13 Informes y salud financiera | Construida (143 tests OK), pendiente de aprobación |
+| E13 Informes y salud financiera | Aprobada y publicada |
+| E14 Seguridad y puesta a punto | Construida (150 tests OK), pendiente de aprobación |
 
 App publicada: https://gualtieriromina4-gif.github.io/finanzas-personales/
 Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
@@ -295,3 +298,11 @@ Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
 - Exportación a Excel (`write-excel-file`, se carga solo al exportar) con hojas Resumen, Categoría por mes, Comparación y Movimientos; "Imprimir / PDF" con estilos de impresión (sin menú ni botones).
 - Gráficos: `fp-bar-chart` (barras agrupadas con línea) y `fp-multi-line-chart` con etiquetas y unidades (dinero, %, número).
 
+### Notas de implementación E14
+- Esquema v11: tabla `localOnly` con datos que pertenecen al dispositivo (PIN, intentos fallidos, carpeta de backup). No se exporta en el backup ni se pisa al restaurar, ni pasa por la auditoría.
+- PIN de 4 a 8 números guardado como hash PBKDF2-SHA256 (150.000 iteraciones, sal aleatoria). Rechaza PIN triviales (1111, 1234). Tras 5 intentos fallidos espera 30 s, y se duplica con cada fallo nuevo. "Olvidé el PIN" borra la base de este dispositivo (escribiendo BORRAR) para restaurar un backup.
+- Pantalla de bloqueo antes de registrar módulos: no se carga ningún dato hasta desbloquear. Se vuelve a pedir al salir de la app o tras N minutos sin uso (configurable).
+- Límite honesto: el PIN controla el acceso a la app, pero los datos del navegador no quedan cifrados en reposo.
+- Backup cifrado: AES-GCM 256 con clave PBKDF2 (250.000 iteraciones). Importar en Ajustes detecta el archivo cifrado y pide la contraseña.
+- Backup automático en carpeta (File System Access API, solo Chrome/Edge de PC): un archivo por día `finanzas-backup_AAAA-MM-DD.json`, opcionalmente cifrado. Se ejecuta al abrir la app; si el navegador pide reconfirmar el permiso, aparece una alerta para hacerlo con un toque. Una carpeta de Google Drive para PC sirve para pasar los datos al celular.
+- Widget "Primeros pasos" (orden 0.5): 10 chequeos de lo que falta cargar (cuentas, ingresos, fijos, gasto variable, perfil, mercado, backup; tarjetas, presupuestos y PIN opcionales). Se oculta desde el propio widget.

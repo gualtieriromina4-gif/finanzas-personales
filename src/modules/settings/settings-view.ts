@@ -9,7 +9,8 @@ import { formatDateTime } from '../../core/dates';
 import { on, toast } from '../../core/events';
 import { sharedStyles } from '../../ui/shared-styles';
 import { icon } from '../../ui/icons';
-import { confirmDialog } from '../../ui/dialog';
+import { confirmDialog, passwordDialog } from '../../ui/dialog';
+import { isEncryptedFile, decryptText, WrongPasswordError } from '../../core/crypto';
 import { registry } from '../../app/registry';
 
 const ACTION_LABEL: Record<string, string> = {
@@ -129,6 +130,21 @@ export class FpSettings extends LitElement {
     } catch {
       toast('El archivo no es un JSON válido', 'danger');
       return;
+    }
+    if (isEncryptedFile(raw)) {
+      const enc = raw;
+      let opened = false;
+      while (!opened) {
+        const pw = await passwordDialog({ title: 'Backup cifrado', message: 'Este backup está protegido. Ingresá la contraseña con la que se creó.', confirmLabel: 'Abrir' });
+        if (pw == null) return;
+        try {
+          raw = JSON.parse(await decryptText(enc, pw));
+          opened = true;
+        } catch (err) {
+          if (err instanceof WrongPasswordError) toast('Contraseña incorrecta', 'danger');
+          else return void toast('No se pudo abrir el backup cifrado', 'danger');
+        }
+      }
     }
     const v = validateBackup(raw);
     if (!v.ok) {
@@ -258,6 +274,7 @@ export class FpSettings extends LitElement {
                 <input type="file" accept="application/json,.json" hidden ?disabled=${this.busy} @change=${this.onImportFile} />
               </label>
             </div>
+            <p class="small muted">¿Querés un backup con contraseña, automático en una carpeta o bloquear la app con PIN? <a href="#/seguridad">Seguridad y backups</a></p>
             <div class="field remind">
               <label for="rem">Recordarme hacer backup cada (días)</label>
               <input id="rem" inputmode="numeric" .value=${String(s.backupReminderDays)} @change=${(e: Event) => this.onNumber(e, 'backupReminderDays', 1, 90)} />

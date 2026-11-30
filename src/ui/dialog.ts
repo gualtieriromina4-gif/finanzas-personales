@@ -38,3 +38,60 @@ export function confirmDialog(opts: {
     cancel.focus();
   });
 }
+
+/** Pide una contraseña (con confirmación opcional). Devuelve null si se cancela. */
+export function passwordDialog(opts: { title: string; message: string; confirm?: boolean; minLength?: number; confirmLabel?: string }): Promise<string | null> {
+  return new Promise((resolve) => {
+    const min = opts.minLength ?? 1;
+    const d = document.createElement('dialog');
+    d.className = 'fp-dialog';
+    const h = document.createElement('h2');
+    h.textContent = opts.title;
+    const p = document.createElement('p');
+    p.textContent = opts.message;
+    const mk = (ph: string) => {
+      const i = document.createElement('input');
+      i.type = 'password';
+      i.placeholder = ph;
+      i.autocomplete = opts.confirm ? 'new-password' : 'current-password';
+      i.className = 'fp-dialog-input';
+      return i;
+    };
+    const a = mk('Contraseña');
+    const b = opts.confirm ? mk('Repetila') : null;
+    const err = document.createElement('div');
+    err.className = 'fp-dialog-error';
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.textContent = 'Cancelar';
+    const ok = document.createElement('button');
+    ok.textContent = opts.confirmLabel ?? 'Aceptar';
+    ok.className = 'primary';
+    actions.append(cancel, ok);
+    const form = document.createElement('form');
+    form.method = 'dialog';
+    form.append(a, ...(b ? [b] : []), err, actions);
+    d.append(h, p, form);
+    document.body.appendChild(d);
+    const close = (v: string | null) => {
+      d.close();
+      d.remove();
+      resolve(v);
+    };
+    cancel.onclick = () => close(null);
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      if (a.value.length < min) return void (err.textContent = `Usá al menos ${min} caracteres.`);
+      if (b && a.value !== b.value) return void (err.textContent = 'Las contraseñas no coinciden.');
+      close(a.value);
+    };
+    d.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      close(null);
+    });
+    d.showModal();
+    a.focus();
+  });
+}

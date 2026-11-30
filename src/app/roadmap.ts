@@ -20,5 +20,7 @@ export const ROADMAP: Stage[] = [
   { id: 'E10', name: 'Presupuestos', detail: 'Por categoría, semáforo, proyección y sugerencias', status: 'done' },
   { id: 'E11', name: 'Documentos y buscador', detail: 'Adjuntos y búsqueda global', status: 'done' },
   { id: 'E12', name: 'PDF y conciliación', detail: 'Resúmenes PDF, tarjetas en dólares e inconsistencias', status: 'done' },
-  { id: 'E13', name: 'Informes y salud', detail: 'Gráficos, comparaciones, pesos de hoy, Excel y PDF', status: 'current' },
+  { id: 'E13', name: 'Informes y salud', detail: 'Gráficos, comparaciones, pesos de hoy, Excel y PDF', status: 'done' },
+  { id: 'E14', name: 'Seguridad y puesta a punto', detail: 'PIN, backup cifrado y automático, primeros pasos', status: 'current' },
+  { id: 'E15', name: 'Ordenar movimientos', detail: 'Recategorizar en lote y reglas automáticas por comercio', status: 'next' },
 ];

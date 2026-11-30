@@ -27,6 +27,11 @@ async function boot() {
   on('data:replaced', applyTheme);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 
+  // Bloqueo con PIN antes de mostrar cualquier dato.
+  const { lockNow, watchLock } = await import('./modules/security/lock');
+  await lockNow();
+  watchLock();
+
   for (const m of MODULES) registerModule(m);
   await initModules();
   await import('./app/app-shell');

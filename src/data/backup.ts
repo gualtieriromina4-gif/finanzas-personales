@@ -1,5 +1,5 @@
 import { getDB } from './db';
-import { CURRENT_SCHEMA_VERSION } from './schema';
+import { CURRENT_SCHEMA_VERSION, DEVICE_ONLY_TABLES } from './schema';
 import { nowISO } from '../core/dates';
 import { writeAudit } from './audit';
 import { emit } from '../core/events';
@@ -66,8 +66,9 @@ export async function createBackup(): Promise<BackupFile> {
   const db = getDB();
   const tables: Record<string, unknown[]> = {};
   const counts: Record<string, number> = {};
-  await db.transaction('r', db.tables, async () => {
-    for (const t of db.tables) {
+  const exported = db.tables.filter((t) => !DEVICE_ONLY_TABLES.has(t.name));
+  await db.transaction('r', exported, async () => {
+    for (const t of exported) {
       const rows = await t.toArray();
       tables[t.name] = rows;
       counts[t.name] = rows.length;
@@ -117,10 +118,11 @@ export function validateBackup(raw: unknown): ValidationResult {
  */
 export async function restoreBackup(backup: BackupFile): Promise<{ restored: Record<string, number> }> {
   const db = getDB();
-  const known = new Set(db.tableNames());
+  const replaced = db.tables.filter((t) => !DEVICE_ONLY_TABLES.has(t.name));
+  const known = new Set(replaced.map((t) => t.name));
   const restored: Record<string, number> = {};
-  await db.transaction('rw', db.tables, async () => {
-    for (const t of db.tables) await t.clear();
+  await db.transaction('rw', replaced, async () => {
+    for (const t of replaced) await t.clear();
     for (const [name, rows] of Object.entries(backup.tables)) {
       if (!known.has(name)) continue;
       const data = deserialize(rows) as object[];

@@ -104,9 +104,19 @@ export const SCHEMA_VERSIONS: SchemaVersion[] = [
       healthHistory: '&month',
     },
   },
+  {
+    version: 11,
+    description: 'E14 — Datos propios de este dispositivo (PIN, carpeta de backup): no viajan en el backup',
+    stores: {
+      localOnly: '&key',
+    },
+  },
 ];
 
 export const CURRENT_SCHEMA_VERSION = SCHEMA_VERSIONS[SCHEMA_VERSIONS.length - 1].version;
 
 /** Tablas que no se auditan (evita recursión y ruido). */
-export const NON_AUDITED_TABLES = new Set(['auditLog']);
+export const NON_AUDITED_TABLES = new Set(['auditLog', 'localOnly']);
+
+/** Tablas que no se exportan ni se reemplazan al restaurar un backup (son de cada dispositivo). */
+export const DEVICE_ONLY_TABLES = new Set(['localOnly']);
