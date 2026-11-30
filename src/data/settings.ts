@@ -31,6 +31,18 @@ export interface Settings {
   variableSpendMode: 'auto' | 'manual';
   /** Gasto variable mensual manual (centavos). */
   variableSpendManual: Cents;
+  /** Perfil de inversora (null = sin definir). */
+  investorProfile: 'conservador' | 'moderado' | 'agresivo' | null;
+  /** Traer datos de mercado automáticamente (dólar, inflación, tasas). */
+  marketAuto: boolean;
+  /** Inflación supuesta: 'auto' = promedio de los últimos 3 meses del INDEC. */
+  inflationMode: 'auto' | 'manual';
+  /** Devaluación mensual esperada del peso (%). */
+  expectedDevaluationMonthly: number;
+  /** Rendimiento anual esperado de la renta variable en dólares (%). */
+  equityUsdReturnYearly: number;
+  /** Banco para comparar plazo fijo (nombre como lo publica el BCRA; vacío = mejor de los grandes). */
+  referenceBank: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -47,6 +59,12 @@ export const DEFAULT_SETTINGS: Settings = {
   holidaysSeedVersion: 0,
   variableSpendMode: 'auto',
   variableSpendManual: 0,
+  investorProfile: null,
+  marketAuto: true,
+  inflationMode: 'auto',
+  expectedDevaluationMonthly: 1.5,
+  equityUsdReturnYearly: 8,
+  referenceBank: '',
 };
 
 interface SettingRow {

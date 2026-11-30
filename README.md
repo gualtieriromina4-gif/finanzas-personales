@@ -59,11 +59,11 @@ tests/        tests unitarios
 | E3 Tarjetas, cuotas, resúmenes y pagos | ✅ |
 | E4 Flujo de fondos, disponible hoy y capacidad de compra | ✅ |
 | E5 Patrimonio, inversiones, préstamos y objetivos | ✅ |
-| E6 Asesor financiero (perfil, diagnóstico, recomendaciones) | ⏳ |
+| E6 Asesor financiero y datos de mercado automáticos | ✅ |
 | E7 Simulador de estrategias | ⏳ |
-| E8 Dashboard completo | ⏳ |
-| E9 Presupuestos | ⏳ |
-| E10 Documentos y buscador | ⏳ |
-| E11 Importar CSV/Excel | ⏳ |
+| E8 Importar extractos CSV/Excel | ⏳ |
+| E9 Dashboard completo | ⏳ |
+| E10 Presupuestos | ⏳ |
+| E11 Documentos y buscador | ⏳ |
 | E12 PDF de tarjetas y conciliación | ⏳ |
 | E13 Informes y salud financiera | ⏳ |

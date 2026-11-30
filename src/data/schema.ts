@@ -68,6 +68,13 @@ export const SCHEMA_VERSIONS: SchemaVersion[] = [
       goals: '&id',
     },
   },
+  {
+    version: 6,
+    description: 'E6 — Datos de mercado (dólar, inflación, tasas) para el asesor',
+    stores: {
+      marketData: '&id',
+    },
+  },
 ];
 
 export const CURRENT_SCHEMA_VERSION = SCHEMA_VERSIONS[SCHEMA_VERSIONS.length - 1].version;

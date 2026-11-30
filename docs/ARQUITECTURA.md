@@ -139,12 +139,12 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 | E3 Tarjetas y cuotas | Tarjetas, cuotas, cancelación anticipada, resúmenes, pago de tarjeta |
 | E4 Flujo de fondos | Proyección diaria y mensual, disponible hoy, capacidad de compra, "¿puedo comprar?" |
 | E5 Patrimonio e inversiones | Bienes y valuaciones, inversiones por instrumento, préstamos con tasa, objetivos, cierres mensuales |
-| E6 Asesor financiero | Perfil, supuestos de mercado, diagnóstico, asignación por capas, recomendaciones explicadas |
+| E6 Asesor financiero | Perfil, datos de mercado automáticos, diagnóstico, asignación por capas, recomendaciones explicadas |
 | E7 Simulador de estrategias | Estrategias a 1/3/5 años, escenarios, nominal / pesos de hoy / USD |
-| E8 Dashboard completo | Panel principal e indicadores |
-| E9 Presupuestos | Por categoría, con semáforo |
-| E10 Documentos y buscador | Adjuntos y búsqueda global |
-| E11 Importación CSV/Excel | Asistente de mapeo y duplicados |
+| E8 Importación CSV/Excel | Extractos del banco: asistente de mapeo y duplicados (adelantada a pedido) |
+| E9 Dashboard completo | Panel principal e indicadores |
+| E10 Presupuestos | Por categoría, con semáforo |
+| E11 Documentos y buscador | Adjuntos y búsqueda global |
 | E12 PDF y conciliación | Parsers por banco, inconsistencias, tarjetas en USD |
 | E13 Informes y salud financiera | Gráficos e indicadores |
 
@@ -163,8 +163,9 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 | E2 Reglas recurrentes | Aprobada y publicada |
 | E3 Tarjetas y cuotas | Aprobada y publicada |
 | E4 Flujo de fondos | Aprobada y publicada |
-| E5 Patrimonio, inversiones, préstamos y objetivos | Construida (85 tests OK), pendiente de aprobación |
-| E6 en adelante | Pendientes |
+| E5 Patrimonio, inversiones, préstamos y objetivos | Aprobada y publicada |
+| E6 Asesor financiero y datos de mercado | Construida (98 tests OK), pendiente de aprobación |
+| E7 en adelante | Pendientes |
 
 App publicada: https://gualtieriromina4-gif.github.io/finanzas-personales/
 Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
@@ -217,3 +218,13 @@ Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
 - Plazo fijo: constitución = transferencia a cuenta "Plazo fijo"; el vencimiento es un flujo esperado (Agenda y flujo de fondos). Al confirmarlo vuelve el capital, el interés es ingreso y la cuenta se archiva.
 - Préstamos: sistema francés o alemán, gastos por cuota, cuotas ya pagadas. Cada cuota es un flujo esperado; pagarla registra el capital como transferencia (baja la deuda) y el interés como gasto financiero.
 - Objetivos: ahorro (cuentas destinadas + monto fuera de la app), fondo de emergencia (sugerencia de 3 o 6 meses de egresos proyectados) y cancelar deuda (avance según capital cancelado). Se juzgan contra el ahorro mensual proyectado.
+
+### Notas de implementación E6
+- Esquema v6: `marketData` (un registro por fuente con dato, fecha, origen y último error).
+- Datos de mercado automáticos, sin clave y sin enviar datos personales: DolarAPI (oficial, MEP, blue, tarjeta → se guardan en Cotizaciones), ArgentinaDatos (inflación INDEC, TNA de plazo fijo por banco del BCRA, FCI money market "Mercado Fondo" a partir de la variación de cuotaparte). Se actualizan al abrir la app si pasaron más de 6 h; si una fuente falla se conserva el último dato y se muestra el error. Nuevas fuentes = nuevos `MarketSource`.
+- Inflación para proyectar: automática (promedio de 3 meses) o manual. Banco de referencia para plazo fijo elegible (por defecto, el mejor de los bancos grandes).
+- Motor del asesor en `src/core/advisor/` (puro, testeable): perfiles y cuestionario como datos, capas (operativa, emergencia, deudas caras, objetivos < 12 meses, largo plazo), diagnóstico e indicadores, reglas como plugins (`registerRule`). Cada recomendación trae prioridad, qué hacer, por qué, datos usados y conceptos del glosario.
+- "Libre en 60 días" = mínimo entre el saldo mínimo proyectado a 60 días y el disponible menos los pagos de 15 días, menos el colchón.
+- `src/modules/advisor/service.ts` arma la situación real desde flujo de fondos, patrimonio, préstamos, objetivos y cuentas. El asesor nunca ejecuta operaciones.
+- Ualá, Naranja X y remuneradas no publican tasa en fuente abierta: se usa la TNA cargada en la cuenta.
+

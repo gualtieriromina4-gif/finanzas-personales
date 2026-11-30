@@ -1,6 +1,6 @@
 # Módulo Asesor Financiero Inteligente — diseño
 
-Estado: **aprobado** (29/11/2026). Se construye en E6 (asesor) y E7 (simulador de estrategias), después de E5 (patrimonio, inversiones, préstamos y objetivos).
+Estado: **aprobado** (29/11/2026). Asesor y datos de mercado construidos en E6; el simulador de estrategias va en E7.
 
 ---
 
