@@ -1,6 +1,6 @@
 # Arquitectura — App de Finanzas Personales
 
-Estado: **aprobada** (29/11/2026). E0–E10 aprobadas; E11 construida, pendiente de aprobación. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
+Estado: **aprobada** (29/11/2026). E0–E11 aprobadas; E12 construida, pendiente de aprobación. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
 
 ---
 
@@ -169,8 +169,9 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 | E8 Importar extractos CSV/Excel | Aprobada y publicada |
 | E9 Dashboard completo | Aprobada y publicada |
 | E10 Presupuestos | Aprobada y publicada |
-| E11 Documentos y buscador | Construida (135 tests OK), pendiente de aprobación |
-| E12 en adelante | Pendientes |
+| E11 Documentos y buscador | Aprobada y publicada |
+| E12 PDF y conciliación | Construida (139 tests OK), pendiente de aprobación |
+| E13 | Pendiente |
 
 App publicada: https://gualtieriromina4-gif.github.io/finanzas-personales/
 Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
@@ -203,7 +204,7 @@ Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
 - Disponible = límite − deuda − cuotas futuras (como lo calculan los bancos).
 - Flujos esperados (`FlowProvider` en el registro): la Agenda ya no depende de un módulo; reglas y tarjetas aportan sus flujos. Base del flujo de fondos (E4).
 - Pago de tarjeta = transferencia desde una cuenta a la tarjeta. Pago parcial: el resto queda como deuda del próximo resumen.
-- Limitación actual: tarjetas solo en pesos; los consumos en dólares de un resumen bimonetario se cargan por ahora en pesos.
+- Tarjetas en dólares: desde E12 (ver notas de E12).
 
 ### Notas de implementación E4
 - Lógica pura en `src/core/projection.ts`; servicio en `modules/cashflow`.
@@ -272,4 +273,17 @@ Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
 - Componente reutilizable `<fp-attachments .link=…>` en movimientos, cuentas, recurrentes, tarjetas, préstamos y objetivos. Pantallas Documentos (lista con filtros) y Documento (vista previa de imagen/PDF, datos y vínculos).
 - Buscador global (`/buscar`, Ctrl/Cmd+K o "/"): lógica en `src/core/search.ts` (sin tildes, todas las palabras, importes en formato argentino con tolerancia de 0,5%, números también como texto). Cada módulo registra su `SearchProvider` (movimientos, cuentas, categorías, recurrentes, objetivos, documentos) y las secciones del menú también se buscan. Búsquedas recientes en el dispositivo.
 - El menú lateral ahora tiene desplazamiento propio y acceso al buscador.
+
+### Notas de implementación E12
+- PDF con texto (no escaneado) con pdf.js (build "legacy" para celulares viejos; se carga solo al importar, el worker se guarda en caché al primer uso). `src/core/pdftext.ts` arma renglones por posición y convierte en tabla los que empiezan con fecha y terminan con importes; las columnas Pesos / Dólares / Débito / Crédito / Saldo se asignan por la posición del encabezado. El comprobante inicial va a su columna. También toma "SALDO ACTUAL / TOTAL A PAGAR" para conciliar. Sin parsers por banco: si un formato real no se lee bien, se agrega un ajuste con un PDF de muestra.
+- Fechas con nombre de mes ("05-Nov-26", "5 set 2026"). Columna "Importe en dólares" en el mapeo. En cuentas de tarjeta el signo se invierte por defecto.
+- Tarjetas bimoneda: opción "Tiene consumos en dólares" crea la cuenta pasivo "<tarjeta> USD" (`usdAccountId`). El detalle muestra la deuda en dólares; la Agenda y el flujo de fondos estiman el pago en pesos al dólar tarjeta (si no hay, oficial) y al confirmar se registra una transferencia entre monedas.
+- Conciliación en la revisión de la importación:
+  - cuotas ("C.02/06", "CUOTA 2 DE 6") que la app ya generó por una compra en cuotas → "Ya importado";
+  - "SU PAGO EN PESOS" en el resumen → transferencia desde la cuenta de pago de la tarjeta;
+  - movimientos de la app en el período del archivo que el banco no informa ("en la app y no en el archivo");
+  - saldo del resumen del banco contra la deuda de la app después de importar (pesos y dólares), con la diferencia.
+- Posibles duplicados ahora también contra lo importado desde otro archivo (ej. la transferencia que llegó en el extracto del banco de origen).
+- El formato recordado de un banco se usa solo si con él se leen al menos tantos movimientos como con la detección automática.
+- No se aprende la categoría "Otros gastos/ingresos" (es el comodín de lo no categorizado).
 

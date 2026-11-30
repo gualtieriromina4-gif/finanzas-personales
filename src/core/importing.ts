@@ -21,6 +21,8 @@ export interface ColumnMapping {
   /** …o débito y crédito en columnas separadas (-1 = no se usa). */
   debit: number;
   credit: number;
+  /** Importe en dólares (resúmenes de tarjeta bimoneda). -1 = no se usa. */
+  usdAmount: number;
   balance: number;
   reference: number;
   dateFormat: DateFormat;
@@ -35,6 +37,7 @@ export interface ParsedRow {
   description: string;
   reference: string;
   amount: Cents; // con signo: negativo = sale plata
+  currency: 'ARS' | 'USD';
   balance: Cents | null;
 }
 
@@ -91,11 +94,26 @@ export function parseDate(c: Cell, fmt: DateFormat): ISODate | null {
   const s = String(c).trim();
   const iso = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
   if (iso) return valid(+iso[1], +iso[2], +iso[3]);
+  const named = s.match(/^(\d{1,2})[-/. ]+([A-Za-zÁÉÍÓÚáéíóú]{3,10})\.?[-/. ]+(\d{2,4})\b/);
+  if (named) {
+    const mi = monthIndex(named[2]);
+    return mi ? valid(+named[3], mi, +named[1]) : null;
+  }
   const m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);
   if (!m) return null;
   const [a, b, y] = [+m[1], +m[2], +m[3]];
   if (fmt === 'mdy') return valid(y, a, b);
   return valid(y, b, a);
+}
+
+const MONTHS = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+const MONTHS_EN: Record<string, number> = { JAN: 1, APR: 4, AUG: 8, DEC: 12 };
+/** "nov", "Noviembre", "SET" → 11, 11, 9 */
+export function monthIndex(name: string): number | null {
+  const n = strip(name).toUpperCase().slice(0, 3);
+  if (n === 'SET') return 9;
+  const i = MONTHS.indexOf(n);
+  return i >= 0 ? i + 1 : MONTHS_EN[n] ?? null;
 }
 
 /** Detecta el orden de la fecha mirando varias muestras. */
@@ -158,6 +176,7 @@ const KEYS = {
   debit: ['DEBITO', 'DEBITOS', 'DEBE', 'EGRESO', 'EGRESOS', 'RETIRO', 'SALIDA'],
   credit: ['CREDITO', 'CREDITOS', 'HABER', 'INGRESO', 'INGRESOS', 'DEPOSITO', 'ENTRADA'],
   balance: ['SALDO', 'SALDO PARCIAL', 'BALANCE', 'SALDO DISPONIBLE'],
+  usd: ['IMPORTE USD', 'DOLARES', 'U S', 'USD', 'IMPORTE DOLARES', 'IMPORTE U S'],
   reference: ['REFERENCIA', 'COMPROBANTE', 'NRO COMPROBANTE', 'NUMERO', 'NRO', 'ID', 'CODIGO', 'OPERACION'],
 } as const;
 type Role = keyof typeof KEYS;
@@ -197,17 +216,17 @@ export function autoMap(table: Table): ColumnMapping {
   const pick = (role: Role) => roles.indexOf(role);
   let m: ColumnMapping = {
     headerRow, date: pick('date'), description: pick('description'), amount: pick('amount'), debit: pick('debit'), credit: pick('credit'),
-    balance: pick('balance'), reference: pick('reference'), dateFormat: 'dmy', decimal: ',', invert: false,
+    balance: pick('balance'), reference: pick('reference'), usdAmount: pick('usd'), dateFormat: 'dmy', decimal: ',', invert: false,
   };
   if (m.amount >= 0 && m.debit >= 0 && m.credit >= 0) m.amount = -1;
   if (headerRow < 0) m = guessWithoutHeader(table, m);
   const body = table.slice(headerRow + 1, headerRow + 60);
   if (m.date >= 0) m.dateFormat = detectDateFormat(body.map((r) => r[m.date]));
-  const amountCols = [m.amount, m.debit, m.credit, m.balance].filter((c) => c >= 0);
+  const amountCols = [m.amount, m.debit, m.credit, m.balance, m.usdAmount].filter((c) => c >= 0);
   m.decimal = detectDecimal(body.flatMap((r) => amountCols.map((c) => r[c])));
   if (m.description < 0) {
     // La columna con más texto
-    const used = new Set([m.date, m.amount, m.debit, m.credit, m.balance, m.reference]);
+    const used = new Set([m.date, m.amount, m.debit, m.credit, m.balance, m.reference, m.usdAmount]);
     const width = Math.max(0, ...body.map((r) => r.length));
     let best = -1, len = 0;
     for (let c = 0; c < width; c++) {
@@ -231,7 +250,7 @@ function guessWithoutHeader(table: Table, m: ColumnMapping): ColumnMapping {
   }
   const nums: number[] = [];
   for (let c = 0; c < width; c++) if (c !== date && score(c, (x) => parseAmount(x, ',') != null || parseAmount(x, '.') != null) > body.length * 0.5) nums.push(c);
-  return { ...m, date, amount: nums[0] ?? -1, balance: nums.length > 1 ? nums[nums.length - 1] : -1 };
+  return { ...m, date, amount: nums[0] ?? -1, balance: nums.length > 1 ? nums[nums.length - 1] : -1, usdAmount: -1 };
 }
 
 /** Convierte la tabla en movimientos. Ignora filas sin fecha o sin importe (títulos, totales). */
@@ -249,6 +268,14 @@ export function extractRows(table: Table, m: ColumnMapping): { rows: ParsedRow[]
       const c = m.credit >= 0 ? parseAmount(r[m.credit], m.decimal) : null;
       if (d != null || c != null) amount = (c ? Math.abs(c) : 0) - (d ? Math.abs(d) : 0);
     }
+    let currency: 'ARS' | 'USD' = 'ARS';
+    if ((amount == null || amount === 0) && m.usdAmount >= 0) {
+      const u = parseAmount(r[m.usdAmount], m.decimal);
+      if (u) {
+        amount = u;
+        currency = 'USD';
+      }
+    }
     if (!date || amount == null || amount === 0) {
       skipped++;
       continue;
@@ -260,10 +287,22 @@ export function extractRows(table: Table, m: ColumnMapping): { rows: ParsedRow[]
       description: m.description >= 0 ? cellText(r[m.description]) : '',
       reference: m.reference >= 0 ? cellText(r[m.reference]) : '',
       amount,
+      currency,
       balance: m.balance >= 0 ? parseAmount(r[m.balance], m.decimal) : null,
     });
   }
   return { rows, skipped };
+}
+
+/* ───────── Cuotas ───────── */
+
+/** "C.02/06", "CUOTA 2/6", "02 DE 06" → { n: 2, of: 6 } (solo planes de 2 o más cuotas). */
+export function installmentOf(desc: string): { n: number; of: number } | null {
+  const d = normalizeDesc(desc.replace(/(\d)\s*\/\s*(\d)/g, '$1 DE $2'));
+  const m = d.match(/\b(?:C|CUOTA|CTA|CUO)?\s*0?(\d{1,2}) DE 0?(\d{1,2})\b/);
+  if (!m) return null;
+  const n = +m[1], of = +m[2];
+  return of >= 2 && n >= 1 && n <= of && of <= 48 ? { n, of } : null;
 }
 
 /* ───────── Duplicados ───────── */

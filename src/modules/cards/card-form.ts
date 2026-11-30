@@ -6,7 +6,7 @@ import { back } from '../../ui/format';
 import { confirmDialog } from '../../ui/dialog';
 import { listAccounts, accountsRepo } from '../accounts/service';
 import { ACCOUNT_COLORS, type Account } from '../accounts/model';
-import { cardsRepo, createCard, plansRepo } from './service';
+import { cardsRepo, createCard, plansRepo, ensureUsdAccount } from './service';
 import { NETWORKS, type Card, type CardNetwork } from './model';
 
 export class FpCardForm extends LitElement {
@@ -18,7 +18,7 @@ export class FpCardForm extends LitElement {
   declare ready: boolean;
   declare f: {
     name: string; bank: string; network: CardNetwork; last4: string; limit: string; closingDay: number; dueDay: number;
-    paymentAccountId: string; openingDebt: string; color: string; notes: string; existingAccountId: string;
+    paymentAccountId: string; openingDebt: string; color: string; notes: string; existingAccountId: string; usd: boolean;
   };
   private liquid: Account[] = [];
   private freeCardAccounts: Account[] = [];
@@ -29,7 +29,7 @@ export class FpCardForm extends LitElement {
     this.cardId = '';
     this.error = '';
     this.ready = false;
-    this.f = { name: '', bank: '', network: 'Visa', last4: '', limit: '', closingDay: 24, dueDay: 5, paymentAccountId: '', openingDebt: '0', color: ACCOUNT_COLORS[1], notes: '', existingAccountId: '' };
+    this.f = { name: '', bank: '', network: 'Visa', last4: '', limit: '', closingDay: 24, dueDay: 5, paymentAccountId: '', openingDebt: '0', color: ACCOUNT_COLORS[1], notes: '', existingAccountId: '', usd: false };
   }
 
   async connectedCallback() {
@@ -46,6 +46,7 @@ export class FpCardForm extends LitElement {
       this.f = {
         name: acc?.name ?? '', bank: c.bank, network: c.network, last4: c.last4, limit: formatMoney(c.limit, 'ARS', { symbol: false }),
         closingDay: c.closingDay, dueDay: c.dueDay, paymentAccountId: c.paymentAccountId ?? '', openingDebt: '0', color: acc?.color ?? ACCOUNT_COLORS[1], notes: c.notes, existingAccountId: c.accountId,
+        usd: !!c.usdAccountId && !(await accountsRepo.get(c.usdAccountId))?.archived,
       };
     } else {
       this.f = { ...this.f, paymentAccountId: this.liquid[0]?.id ?? '' };
@@ -73,11 +74,15 @@ export class FpCardForm extends LitElement {
       await cardsRepo.update(this.cardId, { bank: f.bank.trim(), network: f.network, last4: f.last4.trim(), limit, closingDay: f.closingDay, dueDay: f.dueDay, paymentAccountId: f.paymentAccountId || null, notes: f.notes });
       const acc = await accountsRepo.get(this.card!.accountId);
       if (acc && (acc.name !== f.name.trim() || acc.color !== f.color)) await accountsRepo.update(acc.id, { name: f.name.trim() || acc.name, color: f.color });
+      const card = (await cardsRepo.get(this.cardId))!;
+      if (f.usd) await ensureUsdAccount(card);
+      else if (card.usdAccountId) await accountsRepo.update(card.usdAccountId, { archived: true });
     } else {
-      await createCard({
+      const created = await createCard({
         name: f.name.trim() || `${f.network} ${f.bank}`, bank: f.bank.trim(), network: f.network, last4: f.last4.trim(), limit, closingDay: f.closingDay, dueDay: f.dueDay,
         paymentAccountId: f.paymentAccountId || null, openingDebt: debt, color: f.color, notes: f.notes, existingAccountId: f.existingAccountId || null,
       });
+      if (f.usd) await ensureUsdAccount(created);
     }
     toast('Tarjeta guardada', 'success');
     location.replace(this.cardId ? `#/tarjetas/${this.cardId}` : '#/tarjetas');
@@ -131,6 +136,8 @@ export class FpCardForm extends LitElement {
             ? html`<div class="field"><label>Deuda actual en la tarjeta ($)</label><input inputmode="decimal" .value=${f.openingDebt} @input=${(e: Event) => this.set({ openingDebt: v(e) })} /><span class="help">Lo que ya debés hoy, sin contar cuotas futuras.</span></div>`
             : null}
         </div>
+        <label class="chk"><input type="checkbox" .checked=${f.usd} @change=${(e: Event) => this.set({ usd: (e.target as HTMLInputElement).checked })} />
+          <span><b>Tiene consumos en dólares</b> (resumen bimoneda)<br /><span class="muted small">Crea la cuenta "${f.name || 'Tarjeta'} USD" para cargar compras en dólares. El pago se estima al dólar tarjeta.</span></span></label>
         <div class="field"><label>Color</label><div class="colors">${ACCOUNT_COLORS.map((c) => html`<button type="button" class="sw ${f.color === c ? 'on' : ''}" style="background:${c}" @click=${() => this.set({ color: c })}></button>`)}</div></div>
         <p class="muted small">Los bancos mueven un poco las fechas cada mes: si un resumen cierra o vence otro día, lo corregís desde el detalle de la tarjeta.</p>
         ${this.error ? html`<p class="error">${this.error}</p>` : null}
@@ -148,6 +155,8 @@ export class FpCardForm extends LitElement {
     css`
       .narrow { max-width: 820px; }
       .colors { display: flex; gap: 8px; flex-wrap: wrap; }
+      .chk { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; cursor: pointer; }
+      .chk input { width: auto; min-height: 0; margin-top: 3px; }
       .sw { width: 28px; height: 28px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; padding: 0; }
       .sw.on { border-color: var(--surface); box-shadow: 0 0 0 2px var(--text); }
     `,

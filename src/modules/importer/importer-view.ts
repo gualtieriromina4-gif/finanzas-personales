@@ -5,14 +5,17 @@ import { sharedStyles } from '../../ui/shared-styles';
 import { icon } from '../../ui/icons';
 import { money } from '../../ui/format';
 import { confirmDialog } from '../../ui/dialog';
-import { autoMap, extractRows, normalizeDesc, headerSignature, closingBalance, cellText, type Table, type ColumnMapping, type ParsedRow } from '../../core/importing';
+import type { StatementTotals } from '../../core/pdftext';
+import { parseAmount, autoMap, extractRows, normalizeDesc, headerSignature, closingBalance, cellText, type Table, type ColumnMapping, type ParsedRow } from '../../core/importing';
 import { listAccounts } from '../accounts/service';
 import type { Account } from '../accounts/model';
 import { categoriesRepo, categoryMap, fullName } from '../categories/service';
 import type { Category } from '../categories/model';
 import { accountBalances } from '../transactions/service';
 import { readTable, ReadError } from './reader';
-import { prepareReview, commitImport, undoBatch, applyToSimilar, findProfile, saveProfile, batchesRepo, type ReviewRow, type ImportBatch, type RowStatus } from './service';
+import { prepareReview, commitImport, undoBatch, applyToSimilar, findProfile, saveProfile, batchesRepo, type ReviewRow, type ImportBatch, type RowStatus, type ExtraInApp } from './service';
+import { cardsRepo } from '../cards/service';
+import { accountsRepo } from '../accounts/service';
 
 type Step = 'file' | 'map' | 'review';
 const STATUS: Record<RowStatus, { label: string; cls: string; help: string }> = {
@@ -21,6 +24,7 @@ const STATUS: Record<RowStatus, { label: string; cls: string; help: string }> = 
   possible: { label: 'Posible duplicado', cls: 'warning', help: 'Hay un movimiento con el mismo importe en ±3 días (cargado a mano o por una regla). Se omite salvo que lo marques.' },
   before_opening: { label: 'Anterior al saldo inicial', cls: 'info', help: 'Ya está incluido en el saldo inicial de la cuenta. Si lo importás, el saldo inicial se corre para que el saldo de hoy no cambie.' },
   future: { label: 'Fecha futura', cls: 'warning', help: 'Tiene fecha posterior a hoy.' },
+  no_usd: { label: 'En dólares', cls: 'info', help: 'Para importar consumos en dólares, activá "Tiene consumos en dólares" en la tarjeta (Tarjetas → editar).' },
 };
 type Filter = 'all' | 'include' | 'nocat' | 'excluded';
 
@@ -28,7 +32,7 @@ export class FpImporter extends LitElement {
   static properties = {
     step: { state: true }, accounts: { state: true }, cats: { state: true }, accountId: { state: true }, fileName: { state: true },
     table: { state: true }, mapping: { state: true }, rows: { state: true }, review: { state: true }, busy: { state: true },
-    err: { state: true }, batches: { state: true }, filter: { state: true }, profileName: { state: true }, remember: { state: true }, appBalance: { state: true },
+    err: { state: true }, batches: { state: true }, filter: { state: true }, profileName: { state: true }, remember: { state: true }, appBalance: { state: true }, extra: { state: true }, usdAccount: { state: true }, totals: { state: true }, usdBalance: { state: true },
   };
   declare step: Step;
   declare accounts: Account[];
@@ -46,6 +50,10 @@ export class FpImporter extends LitElement {
   declare profileName: string | null;
   declare remember: boolean;
   declare appBalance: number | null;
+  declare extra: ExtraInApp[];
+  declare usdAccount: Account | null;
+  declare totals: StatementTotals | null;
+  declare usdBalance: number | null;
   private touched = new Set<string>();
   private catNames = new Map<string, string>();
   private unsubs: Array<() => void> = [];
@@ -68,6 +76,10 @@ export class FpImporter extends LitElement {
     this.profileName = null;
     this.remember = true;
     this.appBalance = null;
+    this.extra = [];
+    this.usdAccount = null;
+    this.totals = null;
+    this.usdBalance = null;
   }
   connectedCallback() {
     super.connectedCallback();
@@ -99,14 +111,18 @@ export class FpImporter extends LitElement {
     this.busy = true;
     this.err = null;
     try {
-      const t = await readTable(f);
+      const { table: t, totals } = await readTable(f);
+      this.totals = totals ?? null;
       this.fileName = f.name;
       this.table = t;
       let m = autoMap(t);
       const prof = await findProfile(headerSignature(t, m.headerRow));
       this.profileName = null;
-      if (prof) {
-        m = prof.mapping;
+      if (!prof && this.account?.kind === 'liability') m.invert = true; // resúmenes de tarjeta: compras en positivo
+      // El formato recordado se usa solo si con él se leen movimientos (otro archivo puede tener el mismo encabezado en otra fila).
+      const pm = prof ? { ...prof.mapping, usdAmount: prof.mapping.usdAmount ?? -1 } : null;
+      if (prof && pm && extractRows(t, pm).rows.length >= extractRows(t, m).rows.length) {
+        m = pm;
         this.profileName = prof.name;
         if (this.accounts.some((a) => a.id === prof.accountId)) this.accountId = prof.accountId;
       }
@@ -134,17 +150,28 @@ export class FpImporter extends LitElement {
     const acc = this.account;
     if (!acc || !this.rows.length) return;
     this.busy = true;
-    const review = await prepareReview(acc, this.rows);
+    const card = acc.kind === 'liability' ? (await cardsRepo.list()).find((c) => c.accountId === acc.id) : undefined;
+    const ua = card?.usdAccountId ? await accountsRepo.get(card.usdAccountId) : undefined;
+    this.usdAccount = ua && !ua.archived && !ua.deletedAt ? ua : null;
+    const { rows: review, extra } = await prepareReview(acc, this.rows, this.usdAccount);
+    this.extra = extra;
     // "TRANSFERENCIA A MERCADO PAGO" → transferencia a tu cuenta Mercado Pago
     const others = this.accounts.filter((a) => a.id !== acc.id && a.currency === acc.currency).map((a) => ({ a, n: normalizeDesc(a.name) })).filter((x) => x.n.length >= 3);
     for (const r of review) {
       const d = normalizeDesc(r.description);
+      // Resumen de tarjeta: "SU PAGO EN PESOS" es el pago desde tu banco, no un ingreso.
+      if (acc.kind === 'liability' && r.amount > 0 && /\b(SU PAGO|PAGO EN PESOS|PAGO EN DOLARES|PAGO TARJETA|PAGO DE TARJETA)\b/.test(d)) {
+        const from = card?.paymentAccountId && card.paymentAccountId !== r.accountId ? card.paymentAccountId : null;
+        if (from) Object.assign(r, { type: 'transfer', toAccountId: from, categoryId: null, suggested: 'palabra clave' });
+        continue;
+      }
       if (!/\bTRANSF/.test(d)) continue;
       const hit = others.find((x) => new RegExp(`\\b${x.n}\\b`).test(d));
       if (hit) Object.assign(r, { type: 'transfer', toAccountId: hit.a.id, categoryId: null, suggested: 'palabra clave' });
     }
     this.review = review;
     this.appBalance = (await accountBalances([acc])).get(acc.id) ?? null;
+    this.usdBalance = this.usdAccount ? (await accountBalances([this.usdAccount])).get(this.usdAccount.id) ?? null : null;
     this.touched.clear();
     this.filter = 'all';
     this.step = 'review';
@@ -188,7 +215,7 @@ export class FpImporter extends LitElement {
   render() {
     return html`<div class="page">
       <div class="page-header">
-        <div><h1>Importar extracto</h1><p class="sub">Movimientos del banco o la billetera desde un archivo CSV o Excel</p></div>
+        <div><h1>Importar extracto</h1><p class="sub">Movimientos del banco, la billetera o la tarjeta desde un archivo CSV, Excel o PDF</p></div>
         ${this.step !== 'file' ? html`<button class="btn" @click=${this.reset}>${icon('x', 17)} Cancelar</button>` : nothing}
       </div>
       <ol class="steps">
@@ -213,8 +240,8 @@ export class FpImporter extends LitElement {
         <label class="drop ${this.busy ? 'busy' : ''}">
           ${icon('upload', 28)}
           <strong>${this.busy ? 'Leyendo…' : 'Elegí el archivo del banco'}</strong>
-          <span class="muted small">CSV, TXT o Excel (.xlsx). También los .xls que bajan muchos home banking.</span>
-          <input type="file" accept=".csv,.txt,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden ?disabled=${this.busy} @change=${this.onFile} />
+          <span class="muted small">CSV, TXT, Excel (.xlsx) o PDF con texto (resúmenes de banco y tarjeta). También los .xls que bajan muchos home banking.</span>
+          <input type="file" accept=".csv,.txt,.xlsx,.xls,.pdf,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden ?disabled=${this.busy} @change=${this.onFile} />
         </label>
         ${this.err ? html`<p class="error">${this.err}</p>` : nothing}
         <p class="small muted">El archivo se lee en tu dispositivo: no se sube a ningún lado. La primera vez te pido que confirmes las columnas; después la app recuerda el formato de cada banco.</p>
@@ -250,8 +277,8 @@ export class FpImporter extends LitElement {
     const start = Math.max(0, m.headerRow);
     const preview = t.slice(start, start + 9);
     const acc = this.account;
-    const sum = this.rows.reduce((a, r) => a + r.amount, 0);
-    const ok = m.date >= 0 && (m.amount >= 0 || m.debit >= 0 || m.credit >= 0) && this.rows.length > 0;
+    const sum = this.rows.filter((r) => r.currency !== 'USD').reduce((a, r) => a + r.amount, 0);
+    const ok = m.date >= 0 && (m.amount >= 0 || m.debit >= 0 || m.credit >= 0 || m.usdAmount >= 0) && this.rows.length > 0;
     return html`<div class="grid">
       <section class="card span-12">
         <div class="card-head"><h2>${this.fileName}</h2>${this.profileName ? html`<span class="badge success">Formato reconocido: ${this.profileName}</span>` : html`<span class="badge info">Columnas detectadas automáticamente</span>`}</div>
@@ -272,6 +299,7 @@ export class FpImporter extends LitElement {
           ${this.colSelect('Importe (con signo)', 'amount', width)}
           ${this.colSelect('Débito', 'debit', width)}
           ${this.colSelect('Crédito', 'credit', width)}
+          ${this.colSelect('Importe en dólares', 'usdAmount', width)}
           ${this.colSelect('Saldo', 'balance', width)}
           ${this.colSelect('Comprobante / referencia', 'reference', width)}
           <div class="field"><label>Formato de fecha</label>
@@ -291,7 +319,7 @@ export class FpImporter extends LitElement {
       <section class="card span-12">
         <div class="card-head"><h2>Así se va a leer</h2><span class="hint">${this.rows.length} movimientos${acc ? html` · neto <b class=${sum < 0 ? 'neg' : 'pos'}>${money(sum, acc.currency, { signed: true })}</b>` : nothing}</span></div>
         ${this.rows.length
-          ? html`${this.rows.slice(0, 6).map((r) => html`<div class="list-row nolink"><span class="dt">${formatDate(r.date)}</span><span class="grow">${r.description || html`<i class="muted">sin descripción</i>`}</span><span class="num ${r.amount < 0 ? 'neg' : 'pos'}">${money(r.amount, acc?.currency ?? 'ARS', { signed: true })}</span></div>`)}
+          ? html`${this.rows.slice(0, 6).map((r) => html`<div class="list-row nolink"><span class="dt">${formatDate(r.date)}</span><span class="grow">${r.description || html`<i class="muted">sin descripción</i>`}</span><span class="num ${r.amount < 0 ? 'neg' : 'pos'}">${money(r.amount, r.currency === 'USD' ? 'USD' : acc?.currency ?? 'ARS', { signed: true })}</span></div>`)}
             ${this.rows.length > 6 ? html`<p class="small muted">… y ${this.rows.length - 6} más.</p>` : nothing}`
           : html`<p class="error">Con estas columnas no se leyó ningún movimiento. Revisá la fila de encabezado, la fecha y el importe.</p>`}
         <p class="small muted">Las filas sin fecha o sin importe (títulos, totales, saldos iniciales) se ignoran. Revisá que los gastos salgan en negativo.</p>
@@ -308,7 +336,8 @@ export class FpImporter extends LitElement {
     const nocat = inc.filter((r) => r.type !== 'transfer' && !r.categoryId).length;
     const shown = rows.filter((r) => (this.filter === 'all' ? true : this.filter === 'include' ? r.include : this.filter === 'excluded' ? !r.include : r.include && r.type !== 'transfer' && !r.categoryId));
     const cb = closingBalance(this.rows);
-    const sum = inc.filter((r) => r.status !== 'before_opening').reduce((a, r) => a + r.amount, 0);
+    const sum = inc.filter((r) => r.status !== 'before_opening' && r.accountId === acc.id).reduce((a, r) => a + r.amount, 0);
+    const inst = rows.filter((r) => r.installment).length;
     return html`<div class="grid">
       <section class="card span-12">
         <div class="chips">
@@ -317,12 +346,16 @@ export class FpImporter extends LitElement {
           ${count('possible') ? html`<span class="badge warning">${count('possible')} posibles duplicados</span>` : nothing}
           ${count('before_opening') ? html`<span class="badge info">${count('before_opening')} anteriores al saldo inicial</span>` : nothing}
           ${count('future') ? html`<span class="badge warning">${count('future')} con fecha futura</span>` : nothing}
+          ${count('no_usd') ? html`<span class="badge info">${count('no_usd')} en dólares sin importar</span>` : nothing}
+          ${inst ? html`<span class="badge">${inst} cuotas</span>` : nothing}
+          ${this.extra.length ? html`<span class="badge warning">${this.extra.length} en la app y no en el archivo</span>` : nothing}
         </div>
         ${count('before_opening')
           ? html`<p class="small note">${icon('info', 15)} <span>${count('before_opening')} movimientos son anteriores al saldo inicial de ${acc.name} (${formatDate(acc.openingDate)}), así que ya están contados en ese saldo y quedan afuera.
               Si querés tener el historial (para ver en qué gastaste), incluilos: la app corre el saldo inicial y el saldo de hoy no cambia.
               <button class="link" @click=${() => this.includeOld(true)}>Incluirlos</button> · <button class="link" @click=${() => this.includeOld(false)}>Dejarlos afuera</button></span></p>`
           : nothing}
+        ${this.renderTotals(acc, inc)}
         ${cb && this.appBalance != null
           ? html`<p class="small bal">Saldo según el banco al ${formatDate(cb.date)}: <b>${money(cb.balance, acc.currency)}</b> · en la app hoy: <b>${money(this.appBalance, acc.currency)}</b>${
               this.appBalance + (acc.kind === 'liability' ? -sum : sum) === cb.balance ? html` · <span class="pos">después de importar van a coincidir ✓</span>` : html` · después de importar: <b>${money(this.appBalance + (acc.kind === 'liability' ? -sum : sum), acc.currency)}</b>`
@@ -333,6 +366,13 @@ export class FpImporter extends LitElement {
       <section class="card span-12 rows">
         ${shown.length ? shown.map((r) => this.renderRow(r, acc)) : html`<p class="empty">Nada para mostrar con este filtro.</p>`}
       </section>
+      ${this.extra.length
+        ? html`<section class="card span-12">
+            <div class="card-head"><h2>En la app pero no en el archivo</h2><span class="hint">${this.extra.length}</span></div>
+            <p class="small muted">Movimientos de ${acc.name} entre la primera y la última fecha del archivo que el banco no informa. Puede ser algo cargado dos veces, con otra fecha o importe, o que todavía no impactó. Revisalos.</p>
+            ${this.extra.map((x) => html`<a class="list-row" href="#/movimientos/${x.txId}/editar"><span class="dt">${formatDate(x.date)}</span><span class="grow">${x.description}</span><span class="num ${x.amount < 0 ? 'neg' : 'pos'}">${money(x.amount, x.currency, { signed: true })}</span></a>`)}
+          </section>`
+        : nothing}
       <section class="card span-12 foot">
         <label class="chk"><input type="checkbox" .checked=${this.remember} @change=${(e: Event) => (this.remember = (e.target as HTMLInputElement).checked)} /> Recordar este formato para ${acc.name}</label>
         ${nocat ? html`<span class="small muted">${nocat} sin categoría van a "Otros gastos" / "Otros ingresos".</span>` : nothing}
@@ -354,10 +394,12 @@ export class FpImporter extends LitElement {
     return html`<div class="rv ${r.include ? '' : 'off'}">
       <input type="checkbox" class="inc" aria-label="Importar" .checked=${r.include} @change=${(e: Event) => upd({ include: (e.target as HTMLInputElement).checked })} />
       <div class="main">
-        <div class="l1"><span class="dt">${formatDate(r.date)}</span><span class="ds">${r.description || html`<i class="muted">sin descripción</i>`}</span><span class="num ${r.amount < 0 ? 'neg' : 'pos'}">${money(r.amount, acc.currency, { signed: true })}</span></div>
+        <div class="l1"><span class="dt">${formatDate(r.date)}</span><span class="ds">${r.description || html`<i class="muted">sin descripción</i>`}</span><span class="num ${r.amount < 0 ? 'neg' : 'pos'}">${money(r.amount, r.currency === 'USD' ? 'USD' : acc.currency, { signed: true })}</span></div>
         <div class="l2">
           ${r.status !== 'new' ? html`<span class="badge ${st.cls}" title=${st.help}>${st.label}</span>` : nothing}
-          ${r.match ? html`<span class="small muted">parecido a: ${r.match}</span>` : nothing}
+          ${r.installment ? html`<span class="badge" title="Si la compra en cuotas no está cargada, conviene cargarla en la tarjeta (Compra en cuotas) en lugar de importar cada cuota.">Cuota ${r.installment.n}/${r.installment.of}</span>` : nothing}
+          ${r.accountId !== acc.id ? html`<span class="small muted">→ ${this.usdAccount?.name ?? 'dólares'}</span>` : nothing}
+          ${r.match ? html`<span class="small muted">${r.status === 'duplicate' ? '' : 'parecido a: '}${r.match}</span>` : nothing}
           <select class="sm" aria-label="Tipo" @change=${(e: Event) => upd({ type: (e.target as HTMLSelectElement).value as ReviewRow['type'], toAccountId: null })}>
             <option value=${kind} ?selected=${r.type !== 'transfer'}>${kind === 'expense' ? 'Gasto' : 'Ingreso'}</option>
             <option value="transfer" ?selected=${r.type === 'transfer'} ?disabled=${!others.length}>Transferencia ${r.amount < 0 ? 'a' : 'desde'}…</option>
@@ -374,6 +416,26 @@ export class FpImporter extends LitElement {
               ${r.suggested ? html`<span class="sug" title="Sugerida por ${r.suggested}">✦ sugerida</span>` : nothing}`}
         </div>
       </div>
+    </div>`;
+  }
+
+  /** Resumen PDF: saldo que informa el banco contra la deuda que queda en la app después de importar. */
+  private renderTotals(acc: Account, inc: ReviewRow[]) {
+    const t = this.totals;
+    if (!t || !this.mapping || acc.kind !== 'liability') return nothing;
+    const after = (accountId: string, now: number | null) => (now == null ? null : now - inc.filter((r) => r.accountId === accountId && r.status !== 'before_opening').reduce((a, r) => a + r.amount, 0));
+    const line = (label: string, bankTxt: string | null, mine: number | null, cur: 'ARS' | 'USD') => {
+      const bank = bankTxt ? parseAmount(bankTxt, this.mapping!.decimal) : null;
+      if (bank == null || mine == null) return nothing;
+      const diff = mine - bank;
+      return html`<div>${label}: banco <b>${money(bank, cur)}</b> · app después de importar <b>${money(mine, cur)}</b>
+        ${diff === 0 ? html`<span class="pos">coinciden ✓</span>` : html`<span class="neg">diferencia ${money(diff, cur, { signed: true })}</span>`}</div>`;
+    };
+    return html`<div class="small bal">
+      <b>Saldo del resumen</b>
+      ${line('Pesos', t.pesos, after(acc.id, this.appBalance), 'ARS')}
+      ${this.usdAccount ? line('Dólares', t.usd, after(this.usdAccount.id, this.usdBalance), 'USD') : nothing}
+      <span class="muted">Si hay diferencia, puede faltar la deuda que ya tenías antes (cargala como saldo inicial de la tarjeta), un pago o una cuota.</span>
     </div>`;
   }
 

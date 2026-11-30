@@ -113,6 +113,9 @@ export class FpCardDetail extends LitElement {
         <div class="card k"><span class="muted small">Deuda actual</span><strong>${money(o.debt)}</strong></div>
         <div class="card k"><span class="muted small">Cuotas a vencer</span><strong>${money(o.futureTotal)}</strong></div>
         <div class="card k ${o.available < 0 ? 'bad' : ''}"><span class="muted small">Disponible</span><strong>${money(o.available)}</strong><span class="muted small">de ${money(o.card.limit)}</span></div>
+        ${o.usd
+          ? html`<a class="card k" href="#/cuentas/${o.usd.account.id}" style="text-decoration:none;color:inherit"><span class="muted small">Deuda en dólares</span><strong>${money(o.usd.debt, 'USD')}</strong><span class="muted small">${o.usd.lastClosed.dueAmount > 0 ? html`a pagar del resumen: ${money(o.usd.lastClosed.dueAmount, 'USD')}` : 'Ver movimientos'}</span></a>`
+          : null}
       </div>
 
       <section class="card">

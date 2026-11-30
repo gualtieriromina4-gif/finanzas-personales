@@ -62,6 +62,24 @@ export async function createCard(i: CardInput): Promise<Card> {
   });
 }
 
+/** Activa el saldo en dólares: crea (una sola vez) la cuenta "<tarjeta> USD". */
+export async function ensureUsdAccount(card: Card): Promise<string> {
+  if (card.usdAccountId) {
+    const a = await accountsRepo.get(card.usdAccountId);
+    if (a && !a.deletedAt) {
+      if (a.archived) await accountsRepo.update(a.id, { archived: false });
+      return a.id;
+    }
+  }
+  const base = await accountsRepo.get(card.accountId);
+  const acc = await accountsRepo.create({
+    name: `${base?.name ?? 'Tarjeta'} USD`, subtype: 'card', kind: 'liability', institution: card.bank, currency: 'USD', openingBalance: 0,
+    openingDate: today(), color: base?.color ?? '#6b4fbb', order: await nextOrder(), archived: false, notes: 'Consumos en dólares de la tarjeta',
+  });
+  await cardsRepo.update(card.id, { usdAccountId: acc.id });
+  return acc.id;
+}
+
 /* ───────────────────────── Cuotas ───────────────────────── */
 
 const prefix = (p: InstallmentPlan) => `plan:${p.id}:`;
@@ -166,14 +184,14 @@ async function cardPostings(accountId: string): Promise<Posting[]> {
   return ((await getDB().table('postings').where('accountId').equals(accountId).toArray()) as Posting[]).filter((p) => !p.deletedAt && p.status === 'real');
 }
 
-export async function statementInfo(cw: CardWithAccount, period: MonthKey): Promise<StatementInfo> {
+export async function statementInfo(cw: CardWithAccount, period: MonthKey, account: Account = cw.account): Promise<StatementInfo> {
   const H = await holidaySet();
   const sch = schedule(cw.card);
   const { from, to } = statementRange(sch, period, H);
   const due = dueDate(sch, period, H);
-  const ps = await cardPostings(cw.account.id);
+  const ps = await cardPostings(account.id);
   const inRange = ps.filter((p) => p.date >= from && p.date <= to).sort((a, b) => a.date.localeCompare(b.date));
-  const debtAtClosing = (await accountBalances([cw.account], to)).get(cw.account.id) ?? 0;
+  const debtAtClosing = (await accountBalances([account], to)).get(account.id) ?? 0;
   const paidAfterClosing = ps.filter((p) => p.date > to && p.amount > 0).reduce((a, p) => a + p.amount, 0);
   return {
     period, closing: to, due, from, postings: inRange,
@@ -209,6 +227,8 @@ export interface CardOverview extends CardWithAccount {
   available: Cents;
   lastClosed: StatementInfo;
   open: { period: MonthKey; closing: ISODate; due: ISODate; estimate: Cents };
+  /** Parte en dólares (si la tarjeta la tiene activada). Importes en centavos de USD. */
+  usd: { account: Account; debt: Cents; lastClosed: StatementInfo; openEstimate: Cents } | null;
 }
 
 export async function cardOverview(cw: CardWithAccount): Promise<CardOverview> {
@@ -221,10 +241,28 @@ export async function cardOverview(cw: CardWithAccount): Promise<CardOverview> {
   const future = await futureInstallments(cw.card.id);
   const futureTotal = [...future.values()].reduce((a, b) => a + b, 0);
   const estimate = Math.max(0, debt - lastClosed.dueAmount) + (future.get(openPeriod) ?? 0);
+  let usd: CardOverview['usd'] = null;
+  const ua = cw.card.usdAccountId ? await accountsRepo.get(cw.card.usdAccountId) : undefined;
+  if (ua && !ua.deletedAt && !ua.archived) {
+    const uDebt = (await accountBalances([ua])).get(ua.id) ?? 0;
+    const uLast = await statementInfo(cw, addMonthsToKey(openPeriod, -1), ua);
+    usd = { account: ua, debt: uDebt, lastClosed: uLast, openEstimate: Math.max(0, uDebt - uLast.dueAmount) };
+  }
   return {
     ...cw, debt, futureTotal, available: cw.card.limit - debt - futureTotal, lastClosed,
     open: { period: openPeriod, closing: closingDate(sch, openPeriod, H), due: dueDate(sch, openPeriod, H), estimate },
+    usd,
   };
+}
+
+/** Pagar el saldo en dólares con pesos: transferencia entre monedas (pesos que salen, dólares que se cancelan). */
+export async function payCardUsd(cw: CardWithAccount, usdAccountId: string, fromAccountId: string, pesos: Cents, usd: Cents, date: ISODate, period: MonthKey): Promise<void> {
+  const from = await accountsRepo.get(fromAccountId);
+  const isUsd = from?.currency === 'USD';
+  await createTx({
+    type: 'transfer', date, amount: isUsd ? usd : pesos, accountId: fromAccountId, toAccountId: usdAccountId, toAmount: isUsd ? null : usd,
+    description: `Pago ${cw.account.name} (dólares)`, merchant: '', notes: '', source: 'manual', sourceRef: `cardpayusd:${cw.card.id}:${period}`,
+  });
 }
 
 /** Pagar un resumen = transferencia desde una cuenta a la tarjeta. */

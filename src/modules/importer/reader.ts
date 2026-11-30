@@ -1,9 +1,10 @@
 /**
  * Lectura de archivos a una tabla de celdas. CSV/TXT (con detección de separador y codificación),
- * Excel .xlsx y los ".xls" que en realidad son tablas HTML (muy común en home banking).
+ * Excel .xlsx, los ".xls" que en realidad son tablas HTML (muy común en home banking) y PDF con texto.
  * Las librerías se cargan solo cuando se usan.
  */
 import type { Table, Cell } from '../../core/importing';
+import { pdfLinesToTable, type TextItem, type StatementTotals } from '../../core/pdftext';
 
 export class ReadError extends Error {}
 
@@ -38,15 +39,49 @@ async function readXlsx(file: Blob): Promise<Table> {
   return best;
 }
 
-export async function readTable(file: File): Promise<Table> {
+/** PDF con texto (no escaneado): se arman renglones con posición y se convierten en tabla. */
+async function readPdf(buf: ArrayBuffer): Promise<ReadResult> {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const { default: workerUrl } = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url');
+  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  let doc;
+  try {
+    doc = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
+  } catch (e) {
+    if (e instanceof Error && /password/i.test(e.name + e.message)) throw new ReadError('El PDF tiene contraseña. Abrilo, guardalo sin contraseña (o imprimilo como PDF) y volvé a intentar.');
+    throw new ReadError('No se pudo abrir el PDF.');
+  }
+  const items: TextItem[] = [];
+  for (let p = 1; p <= Math.min(doc.numPages, 40); p++) {
+    const page = await doc.getPage(p);
+    const tc = await page.getTextContent();
+    for (const it of tc.items as Array<{ str?: string; transform?: number[]; width?: number }>) {
+      if (!it.str || !it.transform) continue;
+      items.push({ str: it.str, x: it.transform[4], y: it.transform[5], w: it.width ?? it.str.length * 5, page: p });
+    }
+  }
+  await doc.cleanup?.();
+  if (!items.length) throw new ReadError('El PDF no tiene texto (parece escaneado). Descargá el resumen digital desde el home banking.');
+  const { table, totals } = pdfLinesToTable(items);
+  if (table.length < 2) throw new ReadError('No encontré movimientos en el PDF (renglones que empiecen con fecha y terminen con un importe). Probá con la descarga en Excel o CSV.');
+  return { table, totals };
+}
+
+export interface ReadResult {
+  table: Table;
+  /** Saldos informados en un resumen PDF (para conciliar). */
+  totals?: StatementTotals | null;
+}
+
+export async function readTable(file: File): Promise<ReadResult> {
   const buf = await file.arrayBuffer();
   const head = new Uint8Array(buf.slice(0, 8));
   const isZip = head[0] === 0x50 && head[1] === 0x4b; // .xlsx
   const isOle = head[0] === 0xd0 && head[1] === 0xcf && head[2] === 0x11 && head[3] === 0xe0; // .xls viejo
-  if (isZip) return readXlsx(file);
+  if (isZip) return { table: await readXlsx(file) };
   if (isOle) throw new ReadError('Es un Excel en formato viejo (.xls). Abrilo con Excel o Google Sheets y guardalo como .xlsx o CSV, y volvé a intentar.');
   const text = decode(buf);
-  if (/^\s*</.test(text) && /<table/i.test(text)) return readHtml(text);
-  if (/^%PDF/.test(text)) throw new ReadError('Es un PDF. La importación de PDF llega en una etapa posterior; por ahora usá la descarga en Excel o CSV del banco.');
-  return readCsv(text);
+  if (/^\s*</.test(text) && /<table/i.test(text)) return { table: readHtml(text) };
+  if (/^%PDF/.test(text)) return readPdf(buf);
+  return { table: await readCsv(text) };
 }

@@ -27,7 +27,11 @@ export default defineConfig({
           { src: 'icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png}'] },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png}'],
+        // El lector de PDF (pesado) se descarga la primera vez que se usa y queda guardado.
+        runtimeCaching: [{ urlPattern: /\.mjs$/, handler: 'CacheFirst', options: { cacheName: 'pdf-worker' } }],
+      },
     }),
   ],
   test: { environment: 'node', setupFiles: ['fake-indexeddb/auto'] },

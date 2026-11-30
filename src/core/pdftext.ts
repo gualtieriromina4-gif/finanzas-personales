@@ -1,0 +1,150 @@
+/**
+ * Del texto de un PDF (fragmentos con posición) a una tabla, para reusar el asistente de importación.
+ * Pensado para resúmenes de banco y de tarjeta: cada movimiento es un renglón que empieza con fecha
+ * y termina con uno o más importes. Las columnas de importe se reconocen por el encabezado
+ * (Pesos / Dólares / Débito / Crédito / Saldo) según su posición horizontal.
+ */
+import type { Table } from './importing';
+import { normalizeDesc } from './importing';
+
+export interface TextItem {
+  str: string;
+  x: number;
+  y: number;
+  w: number;
+  page: number;
+}
+
+interface Tok {
+  s: string;
+  x0: number;
+  x1: number;
+}
+interface Line {
+  page: number;
+  y: number;
+  toks: Tok[];
+  text: string;
+}
+
+const DATE_RE = /^(\d{1,2}[-/.](\d{1,2}|[A-Za-zÁÉÍÓÚáéíóú]{3,10})[-/.]\d{2,4}|\d{4}-\d{2}-\d{2})$/;
+const DATE_SPLIT_RE = /^(\d{1,2})\s+([A-Za-z]{3,10})\.?\s+(\d{2,4})\b/; // "05 Nov 26"
+const AMOUNT_RE = /^[-(]?\$?\s?-?\d{1,3}(\.\d{3})*,\d{2}\)?-?$|^[-(]?\$?\s?-?\d+,\d{2}\)?-?$/;
+
+/** Separa cada fragmento en palabras con su posición aproximada. */
+function tokens(items: TextItem[]): Tok[] {
+  const out: Tok[] = [];
+  for (const it of items) {
+    const parts = it.str.split(/(\s+)/);
+    const total = it.str.length || 1;
+    let pos = 0;
+    for (const p of parts) {
+      if (p.trim()) out.push({ s: p, x0: it.x + (it.w * pos) / total, x1: it.x + (it.w * (pos + p.length)) / total });
+      pos += p.length;
+    }
+  }
+  return out.sort((a, b) => a.x0 - b.x0);
+}
+
+export function groupLines(items: TextItem[], tol = 2.5): Line[] {
+  const sorted = items.filter((i) => i.str.trim()).sort((a, b) => a.page - b.page || b.y - a.y || a.x - b.x);
+  const lines: Array<{ page: number; y: number; items: TextItem[] }> = [];
+  for (const it of sorted) {
+    const l = lines[lines.length - 1];
+    if (l && l.page === it.page && Math.abs(l.y - it.y) <= tol) l.items.push(it);
+    else lines.push({ page: it.page, y: it.y, items: [it] });
+  }
+  return lines.map((l) => {
+    const toks = tokens(l.items);
+    return { page: l.page, y: l.y, toks, text: toks.map((t) => t.s).join(' ') };
+  });
+}
+
+type Col = 'pesos' | 'usd' | 'debit' | 'credit' | 'balance';
+const HEAD: Array<[Col, RegExp]> = [
+  ['usd', /^(U\$S|USD|US\$|DOLARES|DÓLARES|U\$D)$/i],
+  ['pesos', /^(\$|PESOS|IMPORTE|MONTO)$/i],
+  ['debit', /^(DEBITOS?|DÉBITOS?|DEBE)$/i],
+  ['credit', /^(CREDITOS?|CRÉDITOS?|HABER)$/i],
+  ['balance', /^SALDO$/i],
+];
+
+function findHeader(lines: Line[]): Map<Col, number> | null {
+  for (const l of lines) {
+    const n = normalizeDesc(l.text);
+    if (!/\bFECHA\b/.test(n)) continue;
+    const cols = new Map<Col, number>();
+    for (const t of l.toks) for (const [c, re] of HEAD) if (re.test(t.s.replace(/[.:]$/, '')) && !cols.has(c)) cols.set(c, t.x1);
+    if (cols.size) return cols;
+  }
+  return null;
+}
+
+function dateAt(l: Line): { date: string; used: number } | null {
+  const t = l.toks;
+  if (!t.length) return null;
+  if (DATE_RE.test(t[0].s)) return { date: t[0].s, used: 1 };
+  const three = t.slice(0, 3).map((x) => x.s).join(' ');
+  const m = three.match(DATE_SPLIT_RE);
+  if (m) return { date: `${m[1]} ${m[2]} ${m[3]}`, used: 3 };
+  return null;
+}
+
+/** Arma una tabla Fecha | Descripción | importes… con los renglones que parecen movimientos. */
+export interface StatementTotals {
+  /** Saldo del resumen informado por el banco ("SALDO ACTUAL", "TOTAL A PAGAR"), como texto. */
+  pesos: string | null;
+  usd: string | null;
+}
+
+export function pdfLinesToTable(items: TextItem[]): { table: Table; lines: number; totals: StatementTotals | null } {
+  const lines = groupLines(items);
+  const head = findHeader(lines);
+  const cols: Col[] = head ? [...head.keys()] : ['pesos', 'balance'];
+  const rows: Table = [];
+  let totals: StatementTotals | null = null;
+  for (const l of lines) {
+    const d = dateAt(l);
+    if (!d) {
+      if (!totals && /\b(SALDO ACTUAL|TOTAL A PAGAR|SALDO A PAGAR|SALDO DEL RESUMEN)\b/.test(normalizeDesc(l.text))) {
+        const am = l.toks.filter((t) => AMOUNT_RE.test(t.s));
+        if (am.length) {
+          const pick = (c: Col) => (head?.has(c) ? am.slice().sort((a, b) => Math.abs(a.x1 - head.get(c)!) - Math.abs(b.x1 - head.get(c)!))[0] : null);
+          const p = head?.has('pesos') ? pick('pesos') : am[0];
+          const u = head?.has('usd') ? pick('usd') : null;
+          totals = { pesos: p && p !== u ? p.s : null, usd: u && u !== p ? u.s : null };
+        }
+      }
+      continue;
+    }
+    const rest = l.toks.slice(d.used);
+    // Importes al final del renglón
+    const amounts: Tok[] = [];
+    while (rest.length && AMOUNT_RE.test(rest[rest.length - 1].s)) amounts.unshift(rest.pop()!);
+    if (!amounts.length) continue;
+    // Número de comprobante al principio: va a su propia columna
+    const ref = rest.length > 1 && /^\d{4,}$/.test(rest[0].s) ? rest.shift()!.s : '';
+    const desc = rest.map((t) => t.s).join(' ');
+    const cells = new Map<Col, string>();
+    if (head) {
+      for (const a of amounts) {
+        let best: Col | null = null;
+        let dist = Infinity;
+        for (const [c, x] of head) {
+          const dd = Math.abs(a.x1 - x);
+          if (dd < dist && !cells.has(c)) {
+            dist = dd;
+            best = c;
+          }
+        }
+        if (best) cells.set(best, a.s);
+      }
+    } else {
+      cells.set('pesos', amounts[0].s);
+      if (amounts.length > 1) cells.set('balance', amounts[amounts.length - 1].s);
+    }
+    rows.push([d.date, ref || null, desc, ...cols.map((c) => cells.get(c) ?? null)]);
+  }
+  const label: Record<Col, string> = { pesos: 'Importe', usd: 'Importe USD', debit: 'Débito', credit: 'Crédito', balance: 'Saldo' };
+  return { table: [['Fecha', 'Comprobante', 'Descripción', ...cols.map((c) => label[c])], ...rows], lines: lines.length, totals };
+}

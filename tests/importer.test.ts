@@ -5,6 +5,7 @@ import { accountsRepo } from '../src/modules/accounts/service';
 import { categoriesRepo, seedCategoriesIfNeeded } from '../src/modules/categories/service';
 import { accountBalances, createTx } from '../src/modules/transactions/service';
 import { prepareReview, commitImport, undoBatch, applyToSimilar } from '../src/modules/importer/service';
+import type { Table as _T } from '../src/core/importing';
 import { autoMap, extractRows, type Table } from '../src/core/importing';
 import { today, addDays } from '../src/core/dates';
 import type { Account } from '../src/modules/accounts/model';
@@ -35,7 +36,7 @@ const file = (): Table => [
 
 async function review() {
   const t = file();
-  return prepareReview(acc, extractRows(t, autoMap(t)).rows);
+  return (await prepareReview(acc, extractRows(t, autoMap(t)).rows)).rows;
 }
 
 describe('importación', () => {
@@ -77,5 +78,34 @@ describe('importación', () => {
     const n2 = applyToSimilar(r, r[2], fb.expense, new Set());
     expect(n2).toBe(1);
     expect(r[3].categoryId).toBe(fb.expense);
+  });
+});
+
+describe('conciliación de tarjeta', () => {
+  it('cuota ya registrada, dólares a la cuenta USD y sobrantes en la app', async () => {
+    const card = await accountsRepo.create({ name: 'Visa', subtype: 'card', kind: 'liability', institution: '', currency: 'ARS', openingBalance: 0, openingDate: addDays(today(), -60), color: '#000', order: 1, archived: false, notes: '' });
+    const usd = await accountsRepo.create({ name: 'Visa USD', subtype: 'card', kind: 'liability', institution: '', currency: 'USD', openingBalance: 0, openingDate: addDays(today(), -60), color: '#000', order: 2, archived: false, notes: '' });
+    // cuota 2/6 generada por un plan (fecha de cierre) y un gasto cargado a mano que el banco no informa
+    await createTx({ type: 'expense', date: addDays(today(), -5), amount: 25_000_00, accountId: card.id, categoryId: fb.expense, description: 'Fravega (2/6)', merchant: '', notes: '', source: 'installment', sourceRef: 'plan:x:r1:2' });
+    await createTx({ type: 'expense', date: addDays(today(), -20), amount: 7_777_00, accountId: card.id, categoryId: fb.expense, description: 'Cena', merchant: '', notes: '' });
+    const t: Table = [
+      ['Fecha', 'Descripción', 'Importe', 'Importe USD'],
+      [d(40), 'FRAVEGA C.02/06', '25.000,00', ''],
+      [d(10), 'NETFLIX.COM', '', '12,99'],
+      [d(9), 'CAFE', '3.000,00', ''],
+    ];
+    const m = { ...autoMap(t), invert: true };
+    const { rows, extra } = await prepareReview(card, extractRows(t, m).rows, usd);
+    expect(rows.map((r) => [r.status, r.accountId === usd.id, r.installment?.n ?? null])).toEqual([
+      ['duplicate', false, 2],
+      ['new', true, null],
+      ['new', false, null],
+    ]);
+    expect(extra.map((x) => x.description)).toEqual(['Cena']);
+    const res = await commitImport(card, 'visa.pdf', rows, fb);
+    expect(res.created).toBe(2);
+    expect((await accountBalances([usd])).get(usd.id)).toBe(12_99);
+    const sinUsd = await prepareReview(card, extractRows(t, m).rows, null);
+    expect(sinUsd.rows[1].status).toBe('no_usd');
   });
 });
