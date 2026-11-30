@@ -1,9 +1,24 @@
 import type { BaseRecord } from '../../core/records';
 import type { Cents, Currency } from '../../core/money';
 import type { ISODate } from '../../core/dates';
+import type { InstrumentClass } from '../../core/instruments';
 
 export type AccountKind = 'liquid' | 'investment' | 'asset' | 'liability';
-export type AccountSubtype = 'bank' | 'wallet' | 'cash' | 'broker' | 'vehicle' | 'property' | 'card' | 'loan' | 'other_asset' | 'other_liability';
+export type AccountSubtype = 'bank' | 'wallet' | 'cash' | 'broker' | 'fixed_term' | 'vehicle' | 'property' | 'card' | 'loan' | 'other_asset' | 'other_liability';
+
+/** Datos de inversión / remuneración de una cuenta (opcional). Los usa el asesor (E6). */
+export interface AccountInstrument {
+  class: InstrumentClass;
+  /** TNA % (pactada o esperada). */
+  tna?: number | null;
+  /** Tope de saldo que remunera (cuentas remuneradas). */
+  cap?: Cents | null;
+  /** Plazo fijo: fechas, capital y cuenta donde se acredita al vencer. */
+  startDate?: ISODate | null;
+  maturityDate?: ISODate | null;
+  principal?: Cents | null;
+  payoutAccountId?: string | null;
+}
 
 export interface Account extends BaseRecord {
   name: string;
@@ -18,6 +33,7 @@ export interface Account extends BaseRecord {
   order: number;
   archived: boolean;
   notes: string;
+  instrument?: AccountInstrument | null;
 }
 
 export const SUBTYPES: Record<AccountSubtype, { label: string; kind: AccountKind }> = {
@@ -25,6 +41,7 @@ export const SUBTYPES: Record<AccountSubtype, { label: string; kind: AccountKind
   wallet: { label: 'Billetera virtual', kind: 'liquid' },
   cash: { label: 'Efectivo', kind: 'liquid' },
   broker: { label: 'Inversiones / broker', kind: 'investment' },
+  fixed_term: { label: 'Plazo fijo', kind: 'investment' },
   vehicle: { label: 'Vehículo', kind: 'asset' },
   property: { label: 'Inmueble / lote', kind: 'asset' },
   other_asset: { label: 'Otro bien', kind: 'asset' },

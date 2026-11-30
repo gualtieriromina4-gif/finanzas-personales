@@ -8,13 +8,15 @@ import { confirmDialog } from '../../ui/dialog';
 import { accountsRepo, nextOrder } from './service';
 import { accountHasMovements } from '../transactions/service';
 import { ACCOUNT_COLORS, SUBTYPES, KIND_LABEL, type Account, type AccountSubtype } from './model';
+import { INSTRUMENTS, instrument, type InstrumentClass } from '../../core/instruments';
 
 export class FpAccountForm extends LitElement {
-  static properties = { accountId: { type: String }, a: { state: true }, error: { state: true }, balanceText: { state: true } };
+  static properties = { accountId: { type: String }, a: { state: true }, error: { state: true }, balanceText: { state: true }, capText: { state: true } };
   declare accountId: string;
   declare a: Omit<Account, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'rev'> | null;
   declare error: string;
   declare balanceText: string;
+  declare capText: string;
 
   constructor() {
     super();
@@ -22,6 +24,7 @@ export class FpAccountForm extends LitElement {
     this.a = null;
     this.error = '';
     this.balanceText = '0';
+    this.capText = '';
   }
 
   async connectedCallback() {
@@ -34,6 +37,7 @@ export class FpAccountForm extends LitElement {
       this.a = { name: '', subtype: 'bank', kind: 'liquid', institution: '', currency: 'ARS', openingBalance: 0, openingDate: today(), color: ACCOUNT_COLORS[0], order: await nextOrder(), archived: false, notes: '' };
     }
     this.balanceText = formatMoney(this.a.openingBalance, 'ARS', { symbol: false });
+    this.capText = this.a.instrument?.cap ? formatMoney(this.a.instrument.cap, 'ARS', { symbol: false }) : '';
   }
 
   private set<K extends keyof NonNullable<FpAccountForm['a']>>(k: K, v: NonNullable<FpAccountForm['a']>[K]) {
@@ -46,7 +50,12 @@ export class FpAccountForm extends LitElement {
     const bal = parseMoney(this.balanceText);
     if (!a.name.trim()) return void (this.error = 'Poné un nombre.');
     if (bal == null) return void (this.error = 'Saldo inicial inválido. Ejemplo: 150.000,50');
-    const data = { ...a, name: a.name.trim(), kind: SUBTYPES[a.subtype].kind, openingBalance: bal };
+    let ins = a.instrument ?? null;
+    if (ins) {
+      const cap = this.capText.trim() ? parseMoney(this.capText) : null;
+      ins = { ...ins, cap };
+    }
+    const data = { ...a, name: a.name.trim(), kind: SUBTYPES[a.subtype].kind, openingBalance: bal, instrument: ins };
     if (this.accountId) await accountsRepo.update(this.accountId, data);
     else await accountsRepo.create(data);
     toast('Cuenta guardada', 'success');
@@ -111,6 +120,23 @@ export class FpAccountForm extends LitElement {
         <div class="field"><label>Color</label>
           <div class="colors">${ACCOUNT_COLORS.map((c) => html`<button type="button" class="sw ${a.color === c ? 'on' : ''}" style="background:${c}" @click=${() => this.set('color', c)} aria-label=${c}></button>`)}</div>
         </div>
+        ${kind === 'liquid' || kind === 'investment'
+          ? html`<div class="form-grid">
+              <div class="field"><label>¿Rinde intereses o es una inversión?</label>
+                <select @change=${(e: Event) => { const c = (e.target as HTMLSelectElement).value; this.set('instrument', c ? { ...(a.instrument ?? {}), class: c as InstrumentClass } : null); }}>
+                  <option value="" ?selected=${!a.instrument}>${kind === 'liquid' ? 'No rinde (cuenta común)' : 'Sin especificar'}</option>
+                  ${INSTRUMENTS.filter((i) => i.id !== 'cuenta' && (kind === 'liquid' ? ['remunerada', 'money_market', 'usd'].includes(i.id) : true)).map((i) => html`<option value=${i.id} ?selected=${a.instrument?.class === i.id}>${i.label}</option>`)}
+                </select>
+                ${a.instrument ? html`<span class="help">${instrument(a.instrument.class)?.explain}</span>` : null}
+              </div>
+              ${a.instrument
+                ? html`<div class="field"><label>TNA % (actual o esperada)</label><input inputmode="decimal" .value=${a.instrument.tna != null ? String(a.instrument.tna) : ''} @input=${(e: Event) => { const t = (e.target as HTMLInputElement).value.replace(',', '.'); this.set('instrument', { ...a.instrument!, tna: t ? Number(t) : null }); }} /><span class="help">La usa el asesor; actualizala cuando cambie.</span></div>`
+                : null}
+              ${a.instrument?.class === 'remunerada'
+                ? html`<div class="field"><label>Tope que remunera ($) (opcional)</label><input inputmode="decimal" .value=${this.capText} @input=${(e: Event) => (this.capText = (e.target as HTMLInputElement).value)} /></div>`
+                : null}
+            </div>`
+          : null}
         <div class="field"><label>Notas</label><textarea rows="2" .value=${a.notes} @input=${(e: Event) => this.set('notes', (e.target as HTMLTextAreaElement).value)}></textarea></div>
         ${this.error ? html`<p class="error">${this.error}</p>` : null}
         <div class="row">

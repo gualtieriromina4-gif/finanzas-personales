@@ -13,7 +13,10 @@ import { fxModule } from './fx';
 import { cashflowModule } from './cashflow';
 import { rulesModule } from './rules';
 import { cardsModule } from './cards';
+import { networthModule } from './networth';
+import { loansModule } from './loans';
+import { goalsModule } from './goals';
 import { holidaysModule } from './holidays';
 import { settingsModule } from './settings';
 
-export const MODULES: AppModule[] = [dashboardModule, cashflowModule, transactionsModule, rulesModule, accountsModule, cardsModule, categoriesModule, fxModule, holidaysModule, settingsModule];
+export const MODULES: AppModule[] = [dashboardModule, cashflowModule, transactionsModule, rulesModule, accountsModule, cardsModule, networthModule, goalsModule, loansModule, categoriesModule, fxModule, holidaysModule, settingsModule];

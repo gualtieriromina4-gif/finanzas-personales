@@ -1,6 +1,6 @@
 # Arquitectura — App de Finanzas Personales
 
-Estado: **aprobada** (29/11/2026). E0–E3 aprobadas; E4 construida, pendiente de aprobación. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`).
+Estado: **aprobada** (29/11/2026). E0–E4 aprobadas; E5 construida, pendiente de aprobación. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`).
 
 ---
 
@@ -162,8 +162,9 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 | E1 Cuentas y movimientos | Aprobada y publicada |
 | E2 Reglas recurrentes | Aprobada y publicada |
 | E3 Tarjetas y cuotas | Aprobada y publicada |
-| E4 Flujo de fondos | Construida (72 tests OK), pendiente de aprobación |
-| E5 en adelante | Pendientes |
+| E4 Flujo de fondos | Aprobada y publicada |
+| E5 Patrimonio, inversiones, préstamos y objetivos | Construida (85 tests OK), pendiente de aprobación |
+| E6 en adelante | Pendientes |
 
 App publicada: https://gualtieriromina4-gif.github.io/finanzas-personales/
 Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
@@ -207,3 +208,12 @@ Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
 - Capacidad de compra = mínimo del saldo proyectado en 12 meses − colchón.
 - "¿Puedo comprar?" simula flujos extra sin guardar nada. Vista en pesos de hoy con la inflación supuesta.
 - Auditoría: secuencia creciente (`seq`) para ordenar cambios del mismo milisegundo.
+
+### Notas de implementación E5
+- Esquema v5: `valuations`, `snapshots` (cierres mensuales inmutables), `loans`, `goals`. Las cuentas suman `instrument` opcional (clase, TNA, tope, datos de plazo fijo).
+- Catálogo de instrumentos como datos (`src/core/instruments.ts`): liquidez, riesgo 1–5, horizonte mínimo y explicación. Lo usará el asesor.
+- Valor de inversiones y bienes = última valuación + movimientos posteriores; plazo fijo = capital + interés devengado.
+- Patrimonio neto = activos − (deudas + cuotas de tarjeta a vencer). Cierres mensuales automáticos desde el primer saldo cargado.
+- Plazo fijo: constitución = transferencia a cuenta "Plazo fijo"; el vencimiento es un flujo esperado (Agenda y flujo de fondos). Al confirmarlo vuelve el capital, el interés es ingreso y la cuenta se archiva.
+- Préstamos: sistema francés o alemán, gastos por cuota, cuotas ya pagadas. Cada cuota es un flujo esperado; pagarla registra el capital como transferencia (baja la deuda) y el interés como gasto financiero.
+- Objetivos: ahorro (cuentas destinadas + monto fuera de la app), fondo de emergencia (sugerencia de 3 o 6 meses de egresos proyectados) y cancelar deuda (avance según capital cancelado). Se juzgan contra el ahorro mensual proyectado.

@@ -58,7 +58,7 @@ tests/        tests unitarios
 | E2 Reglas recurrentes, agenda y feriados | ✅ |
 | E3 Tarjetas, cuotas, resúmenes y pagos | ✅ |
 | E4 Flujo de fondos, disponible hoy y capacidad de compra | ✅ |
-| E5 Patrimonio, inversiones, préstamos y objetivos | ⏳ |
+| E5 Patrimonio, inversiones, préstamos y objetivos | ✅ |
 | E6 Asesor financiero (perfil, diagnóstico, recomendaciones) | ⏳ |
 | E7 Simulador de estrategias | ⏳ |
 | E8 Dashboard completo | ⏳ |

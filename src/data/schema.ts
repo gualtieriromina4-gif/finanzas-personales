@@ -58,6 +58,16 @@ export const SCHEMA_VERSIONS: SchemaVersion[] = [
       transactions: '&id, date, type, status, sourceRef',
     },
   },
+  {
+    version: 5,
+    description: 'E5 — Valuaciones, cierres mensuales de patrimonio, préstamos y objetivos',
+    stores: {
+      valuations: '&id, accountId, date',
+      snapshots: '&id, month',
+      loans: '&id, accountId',
+      goals: '&id',
+    },
+  },
 ];
 
 export const CURRENT_SCHEMA_VERSION = SCHEMA_VERSIONS[SCHEMA_VERSIONS.length - 1].version;
