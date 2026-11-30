@@ -1,6 +1,6 @@
 # Arquitectura — App de Finanzas Personales
 
-Estado: **aprobada** (29/11/2026). E0–E8 aprobadas; E9 construida, pendiente de aprobación. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
+Estado: **aprobada** (29/11/2026). E0–E9 aprobadas; E10 construida, pendiente de aprobación. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
 
 ---
 
@@ -167,8 +167,9 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 | E6 Asesor financiero y datos de mercado | Aprobada y publicada |
 | E7 Simulador de estrategias | Aprobada y publicada |
 | E8 Importar extractos CSV/Excel | Aprobada y publicada |
-| E9 Dashboard completo | Construida (122 tests OK), pendiente de aprobación |
-| E10 en adelante | Pendientes |
+| E9 Dashboard completo | Aprobada y publicada |
+| E10 Presupuestos | Construida (129 tests OK), pendiente de aprobación |
+| E11 en adelante | Pendientes |
 
 App publicada: https://gualtieriromina4-gif.github.io/finanzas-personales/
 Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
@@ -255,4 +256,12 @@ Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
 - Avisos: se muestran 3 en la PC y 1 en el celular, el resto se despliega.
 - Plan de desarrollo compacto (barra de avance y etapa en curso).
 - Rendimiento: `memoUntilChange` cachea el flujo de fondos y el análisis del asesor hasta que cambia algún dato o ajuste (contador de versión sincrónico en `emit`), así los widgets del inicio comparten un solo cálculo.
+
+### Notas de implementación E10
+- Esquema v8: `budgets` (categoría, monto mensual, `fromMonth`). Cambiar un monto crea una versión desde el mes elegido: los meses anteriores conservan su presupuesto. Quitar = versión con monto 0 (la historia no se borra).
+- Lógica pura en `src/core/budgets.ts`. Una categoría principal incluye a sus subcategorías.
+- Gastado = movimientos reales en pesos del mes. Previsto = recurrentes del mes pendientes o vencidos sin confirmar (los `FlowItem` ahora informan `categoryId`). Proyectado al cierre = gastado + previsto + ritmo diario del gasto variable (lo que no vino de reglas) por los días que faltan.
+- Semáforo: excedido (> 100%), atención (≥ 80% o proyectado por encima), en orden.
+- Sugerencias: promedio de los últimos 3 meses completos por categoría principal, redondeado a $1.000.
+- Avisos en el inicio (excedidos y en riesgo) y widget con los presupuestos más usados.
 

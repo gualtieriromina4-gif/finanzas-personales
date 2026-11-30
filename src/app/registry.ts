@@ -77,6 +77,8 @@ export interface FlowItem {
   title: string;
   subtitle?: string;
   accountId: string | null;
+  /** Categoría del flujo, si la tiene (para presupuestos). */
+  categoryId?: string | null;
   status: 'pending' | 'overdue' | 'confirmed' | 'skipped';
   estimated: boolean;
   href?: string;

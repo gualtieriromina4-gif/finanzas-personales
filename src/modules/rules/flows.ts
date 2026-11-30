@@ -13,6 +13,7 @@ function toFlow(i: AgendaItem): FlowItem {
     direction: i.rule.type === 'income' ? 'in' : 'out',
     title: i.rule.name,
     accountId: i.rule.accountId,
+    categoryId: i.rule.categoryId,
     status: i.status,
     estimated: i.occ.estimated,
     href: `#/recurrentes/${i.rule.id}`,

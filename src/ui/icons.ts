@@ -36,6 +36,7 @@ const paths: Record<string, TemplateResult> = {
   skip: svg`<path d="m5 5 7 7-7 7"/><path d="M15 5v14"/>`,
   ok: svg`<path d="m5 12 5 5 9-10"/>`,
   trend: svg`<path d="M3 17 9 11l4 4 8-8"/><path d="M15 7h6v6"/>`,
+  pie: svg`<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>`,
   chart: svg`<path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V7"/><path d="M17 16v-8"/>`,
   database: svg`<ellipse cx="12" cy="5.5" rx="8" ry="2.5"/><path d="M4 5.5v13c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-13"/><path d="M4 12c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5"/>`,
 };

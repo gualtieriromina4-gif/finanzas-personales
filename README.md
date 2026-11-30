@@ -63,7 +63,7 @@ tests/        tests unitarios
 | E7 Simulador de estrategias | ✅ |
 | E8 Importar extractos CSV/Excel | ✅ |
 | E9 Dashboard completo | ✅ |
-| E10 Presupuestos | ⏳ |
+| E10 Presupuestos | ✅ |
 | E11 Documentos y buscador | ⏳ |
 | E12 PDF de tarjetas y conciliación | ⏳ |
 | E13 Informes y salud financiera | ⏳ |

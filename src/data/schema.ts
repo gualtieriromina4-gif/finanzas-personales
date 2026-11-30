@@ -83,6 +83,13 @@ export const SCHEMA_VERSIONS: SchemaVersion[] = [
       importBatches: '&id, accountId, importedAt',
     },
   },
+  {
+    version: 8,
+    description: 'E10 — Presupuestos por categoría (con vigencia desde un mes)',
+    stores: {
+      budgets: '&id, categoryId, fromMonth',
+    },
+  },
 ];
 
 export const CURRENT_SCHEMA_VERSION = SCHEMA_VERSIONS[SCHEMA_VERSIONS.length - 1].version;
