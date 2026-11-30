@@ -27,6 +27,10 @@ export interface Settings {
   categoriesSeeded: boolean;
   /** Versión del listado de feriados ya cargado (para sumar años nuevos sin duplicar). */
   holidaysSeedVersion: number;
+  /** Gasto variable para proyectar: promedio automático de los últimos 3 meses o importe manual. */
+  variableSpendMode: 'auto' | 'manual';
+  /** Gasto variable mensual manual (centavos). */
+  variableSpendManual: Cents;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -41,6 +45,8 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultRateType: 'mep',
   categoriesSeeded: false,
   holidaysSeedVersion: 0,
+  variableSpendMode: 'auto',
+  variableSpendManual: 0,
 };
 
 interface SettingRow {

@@ -1,6 +1,6 @@
 # Arquitectura — App de Finanzas Personales
 
-Estado: **aprobada** (29/11/2026). E0, E1 y E2 aprobadas; E3 construida, pendiente de aprobación.
+Estado: **aprobada** (29/11/2026). E0–E3 aprobadas; E4 construida, pendiente de aprobación. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`).
 
 ---
 
@@ -129,7 +129,7 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 
 ---
 
-## 10. Plan de desarrollo por etapas
+## 10. Plan de desarrollo por etapas (reordenado 29/11/2026)
 
 | Etapa | Contenido |
 |---|---|
@@ -137,17 +137,16 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 | E1 Cuentas y movimientos | Cuentas, categorías, monedas y cotizaciones, gastos/ingresos manuales, transferencias |
 | E2 Reglas | Feriados, sueldos y aguinaldo, gastos fijos, índices (alquiler ICL) |
 | E3 Tarjetas y cuotas | Tarjetas, cuotas, cancelación anticipada, resúmenes, pago de tarjeta |
-| E4 Flujo de fondos | Proyección diaria y mensual, disponible hoy, capacidad de compra |
-| E5 Dashboard | Panel principal y alertas |
-| E6 Presupuestos | Por categoría, con semáforo |
-| E7 Patrimonio y objetivos | Bienes, valuaciones, cierres mensuales, evolución, objetivos |
-| E8 Documentos y buscador | Adjuntos y búsqueda global |
-| E9 Importación CSV/Excel | Asistente de mapeo y duplicados |
-| E10 PDF y conciliación | Parsers por banco e inconsistencias |
-| E11 Informes y salud financiera | Gráficos e indicadores |
-| E12 Simulador | Escenarios de compra y su impacto |
-
----
+| E4 Flujo de fondos | Proyección diaria y mensual, disponible hoy, capacidad de compra, "¿puedo comprar?" |
+| E5 Patrimonio e inversiones | Bienes y valuaciones, inversiones por instrumento, préstamos con tasa, objetivos, cierres mensuales |
+| E6 Asesor financiero | Perfil, supuestos de mercado, diagnóstico, asignación por capas, recomendaciones explicadas |
+| E7 Simulador de estrategias | Estrategias a 1/3/5 años, escenarios, nominal / pesos de hoy / USD |
+| E8 Dashboard completo | Panel principal e indicadores |
+| E9 Presupuestos | Por categoría, con semáforo |
+| E10 Documentos y buscador | Adjuntos y búsqueda global |
+| E11 Importación CSV/Excel | Asistente de mapeo y duplicados |
+| E12 PDF y conciliación | Parsers por banco, inconsistencias, tarjetas en USD |
+| E13 Informes y salud financiera | Gráficos e indicadores |
 
 ## 11. Decisiones tomadas (29/11/2026)
 
@@ -162,8 +161,9 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 | E0 Base | Aprobada y publicada |
 | E1 Cuentas y movimientos | Aprobada y publicada |
 | E2 Reglas recurrentes | Aprobada y publicada |
-| E3 Tarjetas y cuotas | Construida (62 tests OK), pendiente de aprobación |
-| E4 en adelante | Pendientes |
+| E3 Tarjetas y cuotas | Aprobada y publicada |
+| E4 Flujo de fondos | Construida (72 tests OK), pendiente de aprobación |
+| E5 en adelante | Pendientes |
 
 App publicada: https://gualtieriromina4-gif.github.io/finanzas-personales/
 Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
@@ -197,3 +197,13 @@ Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
 - Flujos esperados (`FlowProvider` en el registro): la Agenda ya no depende de un módulo; reglas y tarjetas aportan sus flujos. Base del flujo de fondos (E4).
 - Pago de tarjeta = transferencia desde una cuenta a la tarjeta. Pago parcial: el resto queda como deuda del próximo resumen.
 - Limitación actual: tarjetas solo en pesos; los consumos en dólares de un resumen bimonetario se cargan por ahora en pesos.
+
+### Notas de implementación E4
+- Lógica pura en `src/core/projection.ts`; servicio en `modules/cashflow`.
+- Liquidez = cuentas "Disponible" en pesos. Los USD se informan aparte (no se suman a la proyección en pesos).
+- Flujos: todos los `FlowProvider` pendientes o vencidos (los vencidos se aplican hoy). Se excluyen flujos de cuentas de inversión o bienes. Las reglas cargadas a una tarjeta se proyectan como egreso en su fecha (aproximación).
+- Gasto variable: promedio de los últimos 3 meses completos de gastos manuales/importados en pesos (sin reglas ni cuotas), o importe manual en Ajustes. Se reparte por día sin error de redondeo mensual.
+- Disponible hoy = liquidez − vencimientos hasta el próximo cobro − gasto variable hasta ese día − colchón.
+- Capacidad de compra = mínimo del saldo proyectado en 12 meses − colchón.
+- "¿Puedo comprar?" simula flujos extra sin guardar nada. Vista en pesos de hoy con la inflación supuesta.
+- Auditoría: secuencia creciente (`seq`) para ordenar cambios del mismo milisegundo.

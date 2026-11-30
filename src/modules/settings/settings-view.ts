@@ -27,6 +27,9 @@ const SETTING_LABEL: Record<string, string> = {
   projectionHorizonMonths: 'Horizonte de proyección',
   assumedMonthlyInflation: 'Inflación mensual supuesta',
   backupReminderDays: 'Recordatorio de backup',
+  variableSpendMode: 'Gasto variable (modo)',
+  variableSpendManual: 'Gasto variable mensual',
+  defaultRateType: 'Cotización para valuar',
   baseCurrency: 'Moneda base',
 };
 
@@ -79,7 +82,7 @@ export class FpSettings extends LitElement {
     toast('Cambios guardados', 'success');
   }
 
-  private onMoney(e: Event, key: 'minCushion') {
+  private onMoney(e: Event, key: 'minCushion' | 'variableSpendManual') {
     const input = e.target as HTMLInputElement;
     const v = parseMoney(input.value);
     if (v == null || v < 0) {
@@ -207,7 +210,7 @@ export class FpSettings extends LitElement {
           </section>
 
           <section class="card span-6">
-            <div class="card-head"><h2>Proyecciones</h2><span class="hint">Se usan desde E4</span></div>
+            <div class="card-head"><h2>Proyecciones</h2><a class="hint" href="#/flujo">Ver flujo de fondos</a></div>
             <div class="form-grid">
               <div class="field">
                 <label for="cushion">Colchón mínimo ($)</label>
@@ -219,6 +222,20 @@ export class FpSettings extends LitElement {
                 <input id="infl" inputmode="decimal" .value=${String(s.assumedMonthlyInflation)} @change=${(e: Event) => this.onNumber(e, 'assumedMonthlyInflation', 0, 50)} />
                 <span class="help">Para proyectar montos que ajustan.</span>
               </div>
+              <div class="field">
+                <label for="vm">Gasto variable mensual</label>
+                <select id="vm" @change=${(e: Event) => this.save('variableSpendMode', (e.target as HTMLSelectElement).value as Settings['variableSpendMode'])}>
+                  <option value="auto" ?selected=${s.variableSpendMode === 'auto'}>Automático (promedio 3 meses)</option>
+                  <option value="manual" ?selected=${s.variableSpendMode === 'manual'}>Lo indico yo</option>
+                </select>
+                <span class="help">Súper, salidas, nafta… lo que no está en Recurrentes ni en cuotas.</span>
+              </div>
+              ${s.variableSpendMode === 'manual'
+                ? html`<div class="field">
+                    <label for="vmm">Gasto variable por mes ($)</label>
+                    <input id="vmm" inputmode="decimal" .value=${formatMoney(s.variableSpendManual, 'ARS', { symbol: false })} @change=${(e: Event) => this.onMoney(e, 'variableSpendManual')} />
+                  </div>`
+                : null}
               <div class="field">
                 <label for="hz">Horizonte (meses)</label>
                 <input id="hz" inputmode="numeric" .value=${String(s.projectionHorizonMonths)} @change=${(e: Event) => this.onNumber(e, 'projectionHorizonMonths', 3, 60)} />
@@ -284,7 +301,8 @@ export class FpSettings extends LitElement {
   }
 
   private fmtValue(key: string, v: unknown): string {
-    if (key === 'minCushion' && typeof v === 'number') return formatMoney(v);
+    if ((key === 'minCushion' || key === 'variableSpendManual') && typeof v === 'number') return formatMoney(v);
+    if (key === 'variableSpendMode') return v === 'manual' ? 'Manual' : 'Automático';
     if (key === 'assumedMonthlyInflation') return `${v} %`;
     if (key === 'projectionHorizonMonths') return `${v} meses`;
     if (key === 'backupReminderDays') return `${v} días`;

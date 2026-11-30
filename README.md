@@ -57,12 +57,13 @@ tests/        tests unitarios
 | E1 Cuentas, categorías, cotizaciones, movimientos y transferencias | ✅ |
 | E2 Reglas recurrentes, agenda y feriados | ✅ |
 | E3 Tarjetas, cuotas, resúmenes y pagos | ✅ |
-| E4 Flujo de fondos | ⏳ |
-| E5 Dashboard | ⏳ |
-| E6 Presupuestos | ⏳ |
-| E7 Patrimonio y objetivos | ⏳ |
-| E8 Documentos y buscador | ⏳ |
-| E9 Importar CSV/Excel | ⏳ |
-| E10 PDF y conciliación | ⏳ |
-| E11 Informes y salud financiera | ⏳ |
-| E12 Simulador | ⏳ |
+| E4 Flujo de fondos, disponible hoy y capacidad de compra | ✅ |
+| E5 Patrimonio, inversiones, préstamos y objetivos | ⏳ |
+| E6 Asesor financiero (perfil, diagnóstico, recomendaciones) | ⏳ |
+| E7 Simulador de estrategias | ⏳ |
+| E8 Dashboard completo | ⏳ |
+| E9 Presupuestos | ⏳ |
+| E10 Documentos y buscador | ⏳ |
+| E11 Importar CSV/Excel | ⏳ |
+| E12 PDF de tarjetas y conciliación | ⏳ |
+| E13 Informes y salud financiera | ⏳ |
