@@ -19,6 +19,6 @@ export const ROADMAP: Stage[] = [
   { id: 'E9', name: 'Dashboard completo', detail: 'Inicio personalizable, salud financiera e indicadores', status: 'done' },
   { id: 'E10', name: 'Presupuestos', detail: 'Por categoría, semáforo, proyección y sugerencias', status: 'done' },
   { id: 'E11', name: 'Documentos y buscador', detail: 'Adjuntos y búsqueda global', status: 'done' },
-  { id: 'E12', name: 'PDF y conciliación', detail: 'Resúmenes PDF, tarjetas en dólares e inconsistencias', status: 'current' },
-  { id: 'E13', name: 'Informes y salud', detail: 'Gráficos e indicadores', status: 'next' },
+  { id: 'E12', name: 'PDF y conciliación', detail: 'Resúmenes PDF, tarjetas en dólares e inconsistencias', status: 'done' },
+  { id: 'E13', name: 'Informes y salud', detail: 'Gráficos, comparaciones, pesos de hoy, Excel y PDF', status: 'current' },
 ];

@@ -11,12 +11,18 @@ export interface Series {
 export class FpMultiLineChart extends LitElement {
   static properties = {
     series: { attribute: false },
+    labels: { attribute: false },
+    unit: { type: String },
     currency: { type: String },
     height: { type: Number },
     width: { state: true },
     hover: { state: true },
   };
   declare series: Series[];
+  /** Etiquetas del eje X (una por punto). Sin etiquetas: "hoy", meses y años desde hoy. */
+  declare labels: string[] | null;
+  /** 'money' (centavos), 'pct' (número = %) o 'number'. */
+  declare unit: 'money' | 'pct' | 'number';
   declare currency: 'ARS' | 'USD';
   declare height: number;
   declare width: number;
@@ -25,6 +31,8 @@ export class FpMultiLineChart extends LitElement {
   constructor() {
     super();
     this.series = [];
+    this.labels = null;
+    this.unit = 'money';
     this.currency = 'ARS';
     this.height = 280;
     this.width = 600;
@@ -40,13 +48,15 @@ export class FpMultiLineChart extends LitElement {
     this.ro?.disconnect();
   }
   private fmt(v: number) {
+    if (this.unit === 'pct') return `${Math.round(v)}%`;
+    if (this.unit === 'number') return v.toLocaleString('es-AR', { maximumFractionDigits: 0 });
     const s = compactMoney(v);
     return this.currency === 'USD' ? s.replace('$', 'US$') : s;
   }
   render() {
     const ser = this.series.filter((s) => s.values.length);
     if (!ser.length) return nothing;
-    const W = this.width, H = this.height, L = 62, R = 12, T = 12, B = 26;
+    const W = this.width, H = this.height, L = 62, R = this.labels ? 24 : 12, T = 12, B = 26;
     const n = Math.max(...ser.map((s) => s.values.length)) - 1;
     const all = ser.flatMap((s) => s.values);
     let min = Math.min(0, ...all), max = Math.max(...all);
@@ -57,17 +67,19 @@ export class FpMultiLineChart extends LitElement {
     const x = (i: number) => L + ((W - L - R) * i) / Math.max(1, n);
     const y = (v: number) => T + (H - T - B) * (1 - (v - min) / (max - min));
     const ticks = [0, 1, 2, 3, 4].map((k) => min + ((max - min) * k) / 4);
-    const xt = n <= 12 ? [0, 3, 6, 9, 12].filter((m) => m <= n) : Array.from({ length: Math.floor(n / 12) + 1 }, (_, k) => k * 12);
+    const lb = this.labels;
+    const step = Math.max(1, Math.ceil((n + 1) / Math.max(2, Math.floor((W - L) / 70))));
+    const xt = lb ? Array.from({ length: n + 1 }, (_, i) => i).filter((i) => i % step === 0 || i === n) : n <= 12 ? [0, 3, 6, 9, 12].filter((m) => m <= n) : Array.from({ length: Math.floor(n / 12) + 1 }, (_, k) => k * 12);
     const h = this.hover;
     return html`<div class="wrap">
       <svg width=${W} height=${H} @pointermove=${(e: PointerEvent) => this.move(e, L, R, n)} @pointerleave=${() => (this.hover = null)}>
         ${ticks.map((t) => svg`<line x1=${L} x2=${W - R} y1=${y(t)} y2=${y(t)} class="grid"/><text x=${L - 6} y=${y(t) + 4} text-anchor="end" class="ax">${this.fmt(t)}</text>`)}
-        ${xt.map((m) => svg`<text x=${x(m)} y=${H - 6} text-anchor="middle" class="ax">${m === 0 ? 'hoy' : n <= 12 ? `${m} m` : `${m / 12} a`}</text>`)}
+        ${xt.map((m) => svg`<text x=${x(m)} y=${H - 6} text-anchor="middle" class="ax">${lb ? lb[m] : m === 0 ? 'hoy' : n <= 12 ? `${m} m` : `${m / 12} a`}</text>`)}
         ${ser.map((s) => svg`<polyline fill="none" stroke=${s.color} stroke-width="2.2" stroke-linejoin="round" points=${s.values.map((v, i) => `${x(i)},${y(v)}`).join(' ')}/>`)}
         ${h != null ? svg`<line x1=${x(h)} x2=${x(h)} y1=${T} y2=${H - B} class="hl"/>${ser.map((s) => (s.values[h] != null ? svg`<circle cx=${x(h)} cy=${y(s.values[h])} r="3.5" fill=${s.color}/>` : nothing))}` : nothing}
       </svg>
       ${h != null
-        ? html`<div class="tip"><b>${h === 0 ? 'Hoy' : `Mes ${h}`}</b>${ser
+        ? html`<div class="tip"><b>${this.labels ? this.labels[h] : h === 0 ? 'Hoy' : `Mes ${h}`}</b>${ser
             .slice()
             .sort((a, b) => (b.values[h] ?? 0) - (a.values[h] ?? 0))
             .map((s) => html`<div><span class="sw" style="background:${s.color}"></span>${s.name}<span class="v">${this.fmt(s.values[h] ?? 0)}</span></div>`)}</div>`

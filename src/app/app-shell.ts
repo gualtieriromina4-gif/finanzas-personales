@@ -166,6 +166,10 @@ export class FpApp extends LitElement {
     .toast.danger svg { color: var(--c-danger); }
     @keyframes in { from { transform: translateY(8px); opacity: 0; } }
 
+    @media print {
+      .sidebar, .topbar, .bottomnav, .fab, .toasts { display: none !important; }
+      main { margin: 0 !important; padding: 0 !important; }
+    }
     @media (max-width: 900px) {
       .sidebar { display: none; }
       main { margin-left: 0; padding-top: var(--topbar-h); padding-bottom: calc(var(--bottomnav-h) + env(safe-area-inset-bottom)); }

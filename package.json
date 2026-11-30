@@ -14,7 +14,8 @@
     "lit": "^3.3.3",
     "papaparse": "^5.7.1",
     "pdfjs-dist": "^6.5.438",
-    "read-excel-file": "^9.3.20"
+    "read-excel-file": "^9.3.20",
+    "write-excel-file": "^4.1.1"
   },
   "devDependencies": {
     "@types/papaparse": "^5.5.2",

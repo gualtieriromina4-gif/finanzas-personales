@@ -97,6 +97,13 @@ export const SCHEMA_VERSIONS: SchemaVersion[] = [
       documents: '&id, date, kind, *links',
     },
   },
+  {
+    version: 10,
+    description: 'E13 — Historial mensual del puntaje de salud financiera',
+    stores: {
+      healthHistory: '&month',
+    },
+  },
 ];
 
 export const CURRENT_SCHEMA_VERSION = SCHEMA_VERSIONS[SCHEMA_VERSIONS.length - 1].version;
