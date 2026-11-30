@@ -1,6 +1,6 @@
 # Arquitectura — App de Finanzas Personales
 
-Estado: **aprobada** (29/11/2026). E0–E4 aprobadas; E5 construida, pendiente de aprobación. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`).
+Estado: **aprobada** (29/11/2026). E0–E5 aprobadas; E6 construida, pendiente de aprobación. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
 
 ---
 

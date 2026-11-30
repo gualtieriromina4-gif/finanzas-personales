@@ -49,8 +49,7 @@ Así salen recomendaciones como "este mes podrías invertir el 30% de tus ahorro
 
 **Supuestos de mercado** (fechados): inflación esperada, devaluación esperada, tasas de plazo fijo y de cuentas remuneradas, y rendimiento esperado en USD de la renta variable. Las tasas cambian casi todas las semanas y algunas billeteras remuneran solo hasta cierto monto. Por eso la app muestra la fecha de cada dato y avisa cuando está viejo.
 
-**v1:** se cargan a mano.
-**Más adelante:** un "proveedor de datos de mercado" que los traiga automáticamente, sin cambiar nada del resto del módulo.
+**Desde E6:** dólar, inflación INDEC, tasas de plazo fijo por banco y el FCI money market de Mercado Pago se traen solos de fuentes públicas (DolarAPI y ArgentinaDatos). Devaluación y rendimiento de renta variable siguen siendo supuestos editables. Ualá, Naranja X y remuneradas: TNA cargada en cada cuenta.
 
 ---
 
@@ -112,12 +111,12 @@ La base ya existe desde E4: el flujo de fondos proyectado (`buildCashflow`) da l
 |---|---|
 | E4 | Flujo de fondos ✅ |
 | E5 | Patrimonio, **inversiones por instrumento, préstamos con tasa** y objetivos |
-| E6 | **Asesor v1**: perfil, supuestos de mercado, diagnóstico, asignación por capas, recomendaciones con explicación |
+| E6 | **Asesor v1** ✅: perfil, datos de mercado automáticos, diagnóstico, asignación por capas, recomendaciones con explicación |
 | E7 | **Simulador de estrategias** |
-| E8 | Dashboard completo |
-| E9 | Presupuestos |
-| E10 | Documentos y buscador |
-| E11 | Importar CSV/Excel |
+| E8 | Importar extractos CSV/Excel (adelantada) |
+| E9 | Dashboard completo |
+| E10 | Presupuestos |
+| E11 | Documentos y buscador |
 | E12 | PDF de tarjetas y conciliación (incluye tarjetas en USD) |
 | E13 | Informes e indicadores de salud |
 
