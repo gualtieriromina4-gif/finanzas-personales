@@ -1,5 +1,6 @@
 import { html } from 'lit';
 import type { AppModule } from '../../app/registry';
+import { goalsSearch } from '../search/providers';
 import './goals-views';
 import './widgets';
 
@@ -14,4 +15,5 @@ export const goalsModule: AppModule = {
   ],
   nav: [{ path: '/objetivos', label: 'Objetivos', icon: 'check', order: 23 }],
   widgets: [{ id: 'goals', title: 'Objetivos', order: 45, span: 8, render: () => html`<fp-goals-widget></fp-goals-widget>` }],
+  search: [goalsSearch],
 };

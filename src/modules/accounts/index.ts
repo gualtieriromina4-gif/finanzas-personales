@@ -1,5 +1,6 @@
 import { html } from 'lit';
 import type { AppModule } from '../../app/registry';
+import { accountsSearch } from '../search/providers';
 import './accounts-view';
 import './account-form';
 import './account-detail';
@@ -17,4 +18,5 @@ export const accountsModule: AppModule = {
   ],
   nav: [{ path: '/cuentas', label: 'Cuentas', icon: 'bank', order: 20, mobile: true }],
   widgets: [{ id: 'balances', title: 'Saldo por cuenta', order: 10, span: 4, render: () => html`<fp-balances-widget></fp-balances-widget>` }],
+  search: [accountsSearch],
 };

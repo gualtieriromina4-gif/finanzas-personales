@@ -54,6 +54,11 @@ export interface SearchResult {
   title: string;
   subtitle?: string;
   href: string;
+  /** Relevancia (mayor = mejor). */
+  score?: number;
+  /** Importe a mostrar a la derecha (ya formateado). */
+  amount?: string;
+  icon?: string;
 }
 
 export interface SearchProvider {

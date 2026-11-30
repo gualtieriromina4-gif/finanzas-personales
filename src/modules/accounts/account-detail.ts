@@ -10,6 +10,7 @@ import { categoryMap, fullName } from '../categories/service';
 import type { Category } from '../categories/model';
 import type { Account } from './model';
 import { SUBTYPES } from './model';
+import '../documents/attachments';
 
 type Row = Awaited<ReturnType<typeof accountLedger>>[number];
 
@@ -99,6 +100,7 @@ export class FpAccountDetail extends LitElement {
               </a>`;
             })}
       </section>
+      <section class="card" style="margin-top:16px"><fp-attachments compact .link=${`account:${a.id}`}></fp-attachments></section>
     </div>`;
   }
 

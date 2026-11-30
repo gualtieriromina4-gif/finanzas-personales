@@ -37,6 +37,14 @@ export class FpApp extends LitElement {
       this.toasts = [...this.toasts, t];
       setTimeout(() => (this.toasts = this.toasts.filter((x) => x.id !== t.id)), 4200);
     });
+    // Atajos del buscador: Ctrl/Cmd+K en cualquier lado, "/" fuera de un campo de texto.
+    window.addEventListener('keydown', (e) => {
+      const typing = e.composedPath().some((el) => el instanceof HTMLElement && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable));
+      if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing)) {
+        e.preventDefault();
+        if (!location.hash.startsWith('#/buscar')) location.hash = '#/buscar';
+      }
+    });
   }
 
   private isActive(itemPath: string): boolean {
@@ -60,6 +68,7 @@ export class FpApp extends LitElement {
             <div class="brand-sub">Gestión personal</div>
           </div>
         </div>
+        <a class="search" href="#/buscar">${icon('search', 17)}<span>Buscar</span><kbd>Ctrl K</kbd></a>
         <nav>
           ${nav.map(
             (n) => html`<a href="#${n.path}" class=${this.isActive(n.path) ? 'active' : ''}>${icon(n.icon, 19)}<span>${n.label}</span></a>`,
@@ -71,6 +80,7 @@ export class FpApp extends LitElement {
       <header class="topbar">
         <div class="logo sm">${icon('wallet', 17)}</div>
         <span>${title}</span>
+        <a class="tsearch" href="#/buscar" aria-label="Buscar">${icon('search', 21)}</a>
       </header>
 
       <main>
@@ -116,6 +126,15 @@ export class FpApp extends LitElement {
     .logo.sm { width: 30px; height: 30px; border-radius: 8px; }
     .brand-name { font-weight: 700; font-size: 16px; }
     .brand-sub { font-size: 12px; color: var(--text-3); }
+    .search {
+      display: flex; align-items: center; gap: 9px; margin: 0 4px 12px; padding: 8px 11px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text-3); font-size: 14px;
+    }
+    .search:hover { border-color: var(--c-primary); color: var(--text-2); }
+    .search span { flex: 1; }
+    .search kbd { font: inherit; font-size: 11px; border: 1px solid var(--border); border-radius: 5px; padding: 0 5px; background: var(--surface); }
+    nav { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+    .tsearch { margin-left: auto; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; color: var(--text-2); }
     nav a {
       display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-radius: 9px;
       color: var(--text-2); font-weight: 550; font-size: 14px; margin-bottom: 2px;

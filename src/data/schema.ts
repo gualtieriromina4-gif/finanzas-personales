@@ -90,6 +90,13 @@ export const SCHEMA_VERSIONS: SchemaVersion[] = [
       budgets: '&id, categoryId, fromMonth',
     },
   },
+  {
+    version: 9,
+    description: 'E11 — Documentos adjuntos (archivos guardados en el dispositivo, vinculados a movimientos, cuentas, etc.)',
+    stores: {
+      documents: '&id, date, kind, *links',
+    },
+  },
 ];
 
 export const CURRENT_SCHEMA_VERSION = SCHEMA_VERSIONS[SCHEMA_VERSIONS.length - 1].version;

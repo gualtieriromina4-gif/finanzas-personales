@@ -11,6 +11,7 @@ import type { Category } from '../categories/model';
 import type { Transaction } from '../transactions/model';
 import { listCards, cardOverview, statementInfo, plansRepo, cardsRepo, syncInstallments, type CardOverview, type StatementInfo } from './service';
 import type { InstallmentPlan } from './model';
+import '../documents/attachments';
 
 export class FpCardDetail extends LitElement {
   static properties = { cardId: { type: String }, o: { state: true }, period: { state: true }, st: { state: true }, plans: { state: true }, editDates: { state: true } };
@@ -173,6 +174,7 @@ export class FpCardDetail extends LitElement {
               </a>`;
             })}
       </section>
+      <section class="card" style="margin-top:16px"><fp-attachments compact .link=${`card:${this.cardId}`}></fp-attachments></section>
     </div>`;
   }
 

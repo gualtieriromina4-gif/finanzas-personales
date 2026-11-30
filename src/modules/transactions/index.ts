@@ -1,5 +1,6 @@
 import { html } from 'lit';
 import type { AppModule } from '../../app/registry';
+import { transactionsSearch } from '../search/providers';
 import './tx-list';
 import './tx-form';
 import './widgets';
@@ -16,4 +17,5 @@ export const transactionsModule: AppModule = {
   nav: [{ path: '/movimientos', label: 'Movimientos', icon: 'list', order: 10, mobile: true }],
   widgets: [{ id: 'month-expenses', title: 'Gastos del mes', order: 20, span: 8, render: () => html`<fp-month-expenses-widget></fp-month-expenses-widget>` }],
   quickActions: [{ label: 'Nuevo movimiento', icon: 'plus', href: '/movimientos/nuevo', order: 0 }],
+  search: [transactionsSearch],
 };

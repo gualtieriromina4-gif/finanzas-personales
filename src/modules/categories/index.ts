@@ -1,5 +1,6 @@
 import { html } from 'lit';
 import type { AppModule } from '../../app/registry';
+import { categoriesSearch } from '../search/providers';
 import { seedCategoriesIfNeeded } from './service';
 import { on } from '../../core/events';
 import './categories-view';
@@ -14,4 +15,5 @@ export const categoriesModule: AppModule = {
     await seedCategoriesIfNeeded();
     on('data:replaced', () => void seedCategoriesIfNeeded());
   },
+  search: [categoriesSearch],
 };

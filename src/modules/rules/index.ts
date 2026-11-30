@@ -4,6 +4,7 @@ import { today, addDays, addMonthsToKey, monthKey, formatMonth } from '../../cor
 import { monthDiff } from '../../core/schedule';
 import { listRules } from './service';
 import { rulesFlowProvider } from './flows';
+import { rulesSearch } from '../search/providers';
 import './agenda-view';
 import './rules-view';
 import './rule-form';
@@ -49,4 +50,5 @@ export const rulesModule: AppModule = {
       },
     },
   ],
+  search: [rulesSearch],
 };

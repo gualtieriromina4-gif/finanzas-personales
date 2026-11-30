@@ -14,6 +14,7 @@ import { categoriesRepo, buildTree } from '../categories/service';
 import type { Category } from '../categories/model';
 import { createTx, updateTx, getTx, removeTx, restoreTx, type TxFormData } from './service';
 import { toView } from './model';
+import '../documents/attachments';
 
 const LAST_ACCOUNT_KEY = 'fp:lastAccount';
 
@@ -314,6 +315,7 @@ export class FpTxForm extends LitElement {
         </div>
         ${this.meta ? html`<p class="muted small">${this.meta}</p>` : null}
       </form>
+      ${this.txId ? html`<section class="card" style="margin-top:16px"><fp-attachments .link=${`transaction:${this.txId}`}></fp-attachments></section>` : null}
     </div>`;
   }
 

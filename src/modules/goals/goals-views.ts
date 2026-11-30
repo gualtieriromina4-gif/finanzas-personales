@@ -13,6 +13,7 @@ import type { Loan } from '../loans/model';
 import { buildCashflow } from '../cashflow/service';
 import { goalsRepo, goalViews, projectedMonthlySurplus, type GoalView } from './service';
 import { GOAL_COLORS, GOAL_KIND_LABEL, type Goal, type GoalKind } from './model';
+import '../documents/attachments';
 
 const STATUS: Record<GoalView['progress']['status'], { label: string; cls: string }> = {
   achieved: { label: 'Cumplido', cls: 'success' },
@@ -231,6 +232,7 @@ export class FpGoalForm extends LitElement {
           ${this.goalId ? html`<span style="flex:1"></span><button class="btn" type="button" @click=${this.markAchieved}>${g.achievedAt ? 'Reabrir' : 'Marcar cumplido'}</button><button class="btn danger" type="button" @click=${this.onDelete}>Eliminar</button>` : null}
         </div>
       </form>
+      ${this.goalId ? html`<section class="card" style="margin-top:16px"><fp-attachments .link=${`goal:${this.goalId}`}></fp-attachments></section>` : null}
     </div>`;
   }
   static styles = [

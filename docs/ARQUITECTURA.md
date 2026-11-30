@@ -1,6 +1,6 @@
 # Arquitectura — App de Finanzas Personales
 
-Estado: **aprobada** (29/11/2026). E0–E9 aprobadas; E10 construida, pendiente de aprobación. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
+Estado: **aprobada** (29/11/2026). E0–E10 aprobadas; E11 construida, pendiente de aprobación. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
 
 ---
 
@@ -168,8 +168,9 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 | E7 Simulador de estrategias | Aprobada y publicada |
 | E8 Importar extractos CSV/Excel | Aprobada y publicada |
 | E9 Dashboard completo | Aprobada y publicada |
-| E10 Presupuestos | Construida (129 tests OK), pendiente de aprobación |
-| E11 en adelante | Pendientes |
+| E10 Presupuestos | Aprobada y publicada |
+| E11 Documentos y buscador | Construida (135 tests OK), pendiente de aprobación |
+| E12 en adelante | Pendientes |
 
 App publicada: https://gualtieriromina4-gif.github.io/finanzas-personales/
 Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
@@ -264,4 +265,11 @@ Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
 - Semáforo: excedido (> 100%), atención (≥ 80% o proyectado por encima), en orden.
 - Sugerencias: promedio de los últimos 3 meses completos por categoría principal, redondeado a $1.000.
 - Avisos en el inicio (excedidos y en riesgo) y widget con los presupuestos más usados.
+
+### Notas de implementación E11
+- Esquema v9: `documents` (archivo como Blob + nombre, tipo, fecha, notas y `links` multivalor indexado: `transaction:<id>`, `account:<id>`, `rule:<id>`, `card:<id>`, `loan:<id>`, `goal:<id>`). Un documento puede estar vinculado a varias cosas.
+- Los archivos viven en el dispositivo y viajan en el backup (base64). El historial registra los datos del documento, nunca el archivo. Fotos de más de 1,5 MB se achican (lado mayor 2000 px, JPEG). Límite 25 MB por archivo. Borrado lógico.
+- Componente reutilizable `<fp-attachments .link=…>` en movimientos, cuentas, recurrentes, tarjetas, préstamos y objetivos. Pantallas Documentos (lista con filtros) y Documento (vista previa de imagen/PDF, datos y vínculos).
+- Buscador global (`/buscar`, Ctrl/Cmd+K o "/"): lógica en `src/core/search.ts` (sin tildes, todas las palabras, importes en formato argentino con tolerancia de 0,5%, números también como texto). Cada módulo registra su `SearchProvider` (movimientos, cuentas, categorías, recurrentes, objetivos, documentos) y las secciones del menú también se buscan. Búsquedas recientes en el dispositivo.
+- El menú lateral ahora tiene desplazamiento propio y acceso al buscador.
 

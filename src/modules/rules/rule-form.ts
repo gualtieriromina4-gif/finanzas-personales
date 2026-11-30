@@ -12,6 +12,7 @@ import { categoriesRepo, buildTree } from '../categories/service';
 import type { Category } from '../categories/model';
 import { rulesRepo, scheduleContext } from './service';
 import { toSpec, type Rule } from './model';
+import '../documents/attachments';
 
 type Draft = Omit<Rule, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'rev'>;
 type AdjKind = 'none' | Adjustment['kind'];
@@ -295,6 +296,7 @@ export class FpRuleForm extends LitElement {
             : null}
         </div>
       </form>
+      ${this.ruleId ? html`<section class="card" style="margin-top:16px"><fp-attachments .link=${`rule:${this.ruleId}`}></fp-attachments></section>` : null}
     </div>`;
   }
 

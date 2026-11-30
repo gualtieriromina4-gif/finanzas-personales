@@ -10,6 +10,7 @@ import { listAccounts, accountsRepo } from '../accounts/service';
 import { ACCOUNT_COLORS, type Account } from '../accounts/model';
 import { loansRepo, loanState, createLoan, payInstallment, type LoanRowState } from './service';
 import type { Loan } from './model';
+import '../documents/attachments';
 
 type LoanWithState = { loan: Loan; account: Account; st: Awaited<ReturnType<typeof loanState>> };
 
@@ -252,6 +253,7 @@ export class FpLoanDetail extends LitElement {
               : null}`)}</tbody>
         </table></div>
       </section>
+      <section class="card" style="margin-top:16px"><fp-attachments .link=${`loan:${this.loanId}`}></fp-attachments></section>
     </div>`;
   }
   static styles = [
