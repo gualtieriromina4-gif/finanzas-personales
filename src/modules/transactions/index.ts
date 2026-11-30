@@ -14,6 +14,6 @@ export const transactionsModule: AppModule = {
     { path: '/movimientos/:id/editar', title: 'Editar movimiento', render: (p) => html`<fp-tx-form .txId=${p.id}></fp-tx-form>` },
   ],
   nav: [{ path: '/movimientos', label: 'Movimientos', icon: 'list', order: 10, mobile: true }],
-  widgets: [{ id: 'month-expenses', order: 20, span: 8, render: () => html`<fp-month-expenses-widget></fp-month-expenses-widget>` }],
+  widgets: [{ id: 'month-expenses', title: 'Gastos del mes', order: 20, span: 8, render: () => html`<fp-month-expenses-widget></fp-month-expenses-widget>` }],
   quickActions: [{ label: 'Nuevo movimiento', icon: 'plus', href: '/movimientos/nuevo', order: 0 }],
 };

@@ -13,5 +13,5 @@ export const advisorModule: AppModule = {
     { path: '/glosario', title: 'Glosario', render: () => html`<fp-glossary></fp-glossary>` },
   ],
   nav: [{ path: '/asesor', label: 'Asesor', icon: 'shield', order: 24 }],
-  widgets: [{ id: 'advisor', order: 42, span: 6, render: () => html`<fp-advisor-widget></fp-advisor-widget>` }],
+  widgets: [{ id: 'advisor', title: 'Asesor', order: 31, span: 4, render: () => html`<fp-advisor-widget></fp-advisor-widget>` }],
 };

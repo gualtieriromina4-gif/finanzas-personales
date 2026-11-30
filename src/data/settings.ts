@@ -46,6 +46,8 @@ export interface Settings {
   referenceBank: string;
   /** Estrategias propias del simulador. */
   customStrategies: Strategy[];
+  /** Inicio: orden propio y widgets ocultos. */
+  dashboardLayout: { order: string[]; hidden: string[] };
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -69,6 +71,7 @@ export const DEFAULT_SETTINGS: Settings = {
   equityUsdReturnYearly: 8,
   referenceBank: '',
   customStrategies: [],
+  dashboardLayout: { order: [], hidden: [] },
 };
 
 interface SettingRow {

@@ -26,6 +26,8 @@ export interface NavItem {
 
 export interface DashboardWidget {
   id: string;
+  /** Nombre para personalizar el inicio. */
+  title?: string;
   order: number;
   /** Columnas sobre 12 en escritorio. */
   span: 4 | 6 | 8 | 12;

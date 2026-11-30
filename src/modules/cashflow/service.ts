@@ -1,3 +1,4 @@
+import { memoUntilChange } from '../../data/memo';
 import { collectFlows } from '../../app/registry';
 import { getSettings } from '../../data/settings';
 import { getDB } from '../../data/db';
@@ -67,7 +68,14 @@ export interface CashflowResult {
 /**
  * Proyección completa. `extra` permite simular (ej. "¿y si compro esto?") sin guardar nada.
  */
-export async function buildCashflow(extra: ProjFlow[] = []): Promise<CashflowResult> {
+const cachedCashflow = memoUntilChange(() => computeCashflow([]));
+
+/** Flujo de fondos proyectado. Sin flujos extra se cachea hasta que cambien los datos. */
+export function buildCashflow(extra: ProjFlow[] = []): Promise<CashflowResult> {
+  return extra.length ? computeCashflow(extra) : cachedCashflow();
+}
+
+async function computeCashflow(extra: ProjFlow[]): Promise<CashflowResult> {
   const s = getSettings();
   const t = today();
   const end = addMonths(t, Math.max(12, s.projectionHorizonMonths));

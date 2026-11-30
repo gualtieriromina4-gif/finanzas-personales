@@ -22,7 +22,7 @@ export const cardsModule: AppModule = {
     { path: '/cuotas/:id', title: 'Compra en cuotas', render: (p) => html`<fp-plan-form .planId=${p.id}></fp-plan-form>` },
   ],
   nav: [{ path: '/tarjetas', label: 'Tarjetas', icon: 'wallet', order: 25 }],
-  widgets: [{ id: 'cards', order: 35, span: 4, render: () => html`<fp-cards-widget></fp-cards-widget>` }],
+  widgets: [{ id: 'cards', title: 'Tarjetas', order: 21, span: 4, render: () => html`<fp-cards-widget></fp-cards-widget>` }],
   flows: [cardsFlowProvider],
   async init() {
     await syncInstallments();

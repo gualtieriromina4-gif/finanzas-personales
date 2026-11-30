@@ -24,7 +24,7 @@ export const rulesModule: AppModule = {
     { path: '/recurrentes', label: 'Recurrentes', icon: 'repeat', order: 16 },
   ],
   flows: [rulesFlowProvider],
-  widgets: [{ id: 'upcoming', order: 30, span: 8, render: () => html`<fp-upcoming-widget></fp-upcoming-widget>` }],
+  widgets: [{ id: 'upcoming', title: 'Próximos ingresos y vencimientos', order: 30, span: 8, render: () => html`<fp-upcoming-widget></fp-upcoming-widget>` }],
   alerts: [
     {
       id: 'rules-due',

@@ -26,6 +26,7 @@ export function on<K extends keyof AppEvents>(event: K, handler: Handler<K>): ()
  * releer datos) corren fuera de ella y no la interrumpen ni la extienden.
  */
 export function emit<K extends keyof AppEvents>(event: K, payload: AppEvents[K]): void {
+  if (event === 'data:changed' || event === 'data:replaced' || event === 'settings:changed') version++;
   const list = handlers.get(event);
   if (!list?.size) return;
   setTimeout(() => {
@@ -37,6 +38,12 @@ export function emit<K extends keyof AppEvents>(event: K, payload: AppEvents[K])
       }
     });
   }, 0);
+}
+
+let version = 0;
+/** Sube (de forma sincrónica) con cada cambio de datos o ajustes. Sirve para cachear cálculos. */
+export function dataVersion(): number {
+  return version;
 }
 
 export function toast(message: string, kind: AppEvents['toast']['kind'] = 'info'): void {

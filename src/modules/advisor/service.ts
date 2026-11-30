@@ -1,3 +1,4 @@
+import { memoUntilChange } from '../../data/memo';
 import { getSettings } from '../../data/settings';
 import { today, addDays, type ISODate } from '../../core/dates';
 
@@ -87,7 +88,9 @@ export function buildAssumptions(market: MarketSnapshot, s: Situation): Assumpti
   };
 }
 
-export async function runAdvisor(): Promise<AdvisorData> {
+export const runAdvisor = memoUntilChange(computeAdvisor);
+
+async function computeAdvisor(): Promise<AdvisorData> {
   const cashflow = await buildCashflow();
   const [situation, market] = await Promise.all([buildSituation(cashflow), marketSnapshot()]);
   const assumptions = buildAssumptions(market, situation);

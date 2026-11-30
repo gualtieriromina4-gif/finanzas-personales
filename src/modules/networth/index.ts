@@ -16,7 +16,7 @@ export const networthModule: AppModule = {
     { path: '/inversiones/nueva', title: 'Nueva inversión', render: () => html`<fp-investment-form></fp-investment-form>` },
   ],
   nav: [{ path: '/patrimonio', label: 'Patrimonio', icon: 'layers', order: 22 }],
-  widgets: [{ id: 'networth', order: 40, span: 4, render: () => html`<fp-networth-widget></fp-networth-widget>` }],
+  widgets: [{ id: 'networth', title: 'Patrimonio neto', order: 16, span: 4, render: () => html`<fp-networth-widget></fp-networth-widget>` }],
   flows: [investmentsFlowProvider],
   async init() {
     await ensureSnapshots();

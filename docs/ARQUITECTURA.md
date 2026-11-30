@@ -1,6 +1,6 @@
 # Arquitectura — App de Finanzas Personales
 
-Estado: **aprobada** (29/11/2026). E0–E7 aprobadas; E8 construida, pendiente de aprobación. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
+Estado: **aprobada** (29/11/2026). E0–E8 aprobadas; E9 construida, pendiente de aprobación. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
 
 ---
 
@@ -166,8 +166,9 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 | E5 Patrimonio, inversiones, préstamos y objetivos | Aprobada y publicada |
 | E6 Asesor financiero y datos de mercado | Aprobada y publicada |
 | E7 Simulador de estrategias | Aprobada y publicada |
-| E8 Importar extractos CSV/Excel | Construida (118 tests OK), pendiente de aprobación |
-| E9 en adelante | Pendientes |
+| E8 Importar extractos CSV/Excel | Aprobada y publicada |
+| E9 Dashboard completo | Construida (122 tests OK), pendiente de aprobación |
+| E10 en adelante | Pendientes |
 
 App publicada: https://gualtieriromina4-gif.github.io/finanzas-personales/
 Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
@@ -247,4 +248,11 @@ Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
 - Categorías sugeridas: primero por tu historial (descripción exacta o palabras clave del comercio), después por palabras clave (datos en `KEYWORD_CATEGORIES`). Elegir una categoría la aplica a las filas parecidas. Transferencias a cuentas propias sugeridas por nombre ("TRANSFERENCIA A MERCADO PAGO").
 - Control de saldo: compara el saldo final del extracto con el de la app después de importar.
 - Alta masiva en una sola transacción (`createTxBulk`), origen `import`, `sourceRef = imp:<lote>:<huella>`. Deshacer = borrado lógico del lote (`removeTxBulk`).
+
+### Notas de implementación E9
+- Inicio armado con los widgets que declara cada módulo; ahora con título, orden y visibilidad personalizables (Ajustes `dashboardLayout`, por dispositivo). Grilla con relleno denso para no dejar huecos.
+- Salud financiera (`src/core/health.ts`): puntaje 0–100 ponderado — liquidez futura 25, fondo de emergencia 25, capacidad de ahorro 20, endeudamiento 15, protección en moneda dura 15 — con la mejora más importante y aviso si falta el gasto variable. Pesos y umbrales como datos.
+- Avisos: se muestran 3 en la PC y 1 en el celular, el resto se despliega.
+- Plan de desarrollo compacto (barra de avance y etapa en curso).
+- Rendimiento: `memoUntilChange` cachea el flujo de fondos y el análisis del asesor hasta que cambia algún dato o ajuste (contador de versión sincrónico en `emit`), así los widgets del inicio comparten un solo cálculo.
 

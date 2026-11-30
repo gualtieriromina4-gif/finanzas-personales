@@ -114,7 +114,7 @@ La base ya existe desde E4: el flujo de fondos proyectado (`buildCashflow`) da l
 | E6 | **Asesor v1** ✅: perfil, datos de mercado automáticos, diagnóstico, asignación por capas, recomendaciones con explicación |
 | E7 | **Simulador de estrategias** ✅ |
 | E8 | Importar extractos CSV/Excel (adelantada) ✅ |
-| E9 | Dashboard completo |
+| E9 | Dashboard completo ✅ (incluye puntaje de salud financiera) |
 | E10 | Presupuestos |
 | E11 | Documentos y buscador |
 | E12 | PDF de tarjetas y conciliación (incluye tarjetas en USD) |

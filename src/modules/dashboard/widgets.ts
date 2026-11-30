@@ -72,10 +72,23 @@ customElements.define('fp-data-status-widget', FpDataStatusWidget);
 
 /** Widget: plan de desarrollo. */
 export class FpRoadmapWidget extends LitElement {
+  static properties = { open: { state: true } };
+  declare open: boolean;
+  constructor() {
+    super();
+    this.open = false;
+  }
   render() {
     const done = ROADMAP.filter((s) => s.status === 'done').length;
+    const cur = ROADMAP.find((s) => s.status === 'current');
+    if (!this.open)
+      return html`<div class="card compact">
+        <div class="card-head"><h2>Plan de desarrollo</h2><span class="hint">${done} de ${ROADMAP.length} etapas</span></div>
+        <div class="pb"><span style="width:${(done / ROADMAP.length) * 100}%"></span></div>
+        <div class="row">${cur ? html`<span class="small">En curso: <b>${cur.id} ${cur.name}</b> — ${cur.detail}</span>` : null}<span class="spacer"></span><button class="btn" @click=${() => (this.open = true)}>Ver plan</button></div>
+      </div>`;
     return html`<div class="card">
-      <div class="card-head"><h2>Plan de desarrollo</h2><span class="hint">${done} de ${ROADMAP.length} etapas</span></div>
+      <div class="card-head"><h2>Plan de desarrollo</h2><button class="btn" @click=${() => (this.open = false)}>Ocultar</button></div>
       <ol>
         ${ROADMAP.map(
           (s) => html`<li class=${s.status}>
@@ -92,6 +105,9 @@ export class FpRoadmapWidget extends LitElement {
   static styles = [
     sharedStyles,
     css`
+      .pb { height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin: 4px 0 12px; }
+      .pb span { display: block; height: 100%; background: var(--c-success); border-radius: 99px; }
+      .spacer { flex: 1; }
       ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 4px 18px; }
       li { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
       li div { display: flex; flex-direction: column; flex: 1; min-width: 0; }

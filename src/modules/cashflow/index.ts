@@ -12,7 +12,7 @@ export const cashflowModule: AppModule = {
   stage: 'E4',
   routes: [{ path: '/flujo', title: 'Flujo de fondos', render: () => html`<fp-cashflow></fp-cashflow>` }],
   nav: [{ path: '/flujo', label: 'Flujo de fondos', icon: 'trend', order: 5 }],
-  widgets: [{ id: 'cashflow', order: 1, span: 12, render: () => html`<fp-cashflow-widget></fp-cashflow-widget>` }],
+  widgets: [{ id: 'cashflow', title: 'Disponible y flujo proyectado', order: 1, span: 12, render: () => html`<fp-cashflow-widget></fp-cashflow-widget>` }],
   alerts: [
     {
       id: 'cashflow-low',

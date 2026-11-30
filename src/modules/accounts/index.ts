@@ -16,5 +16,5 @@ export const accountsModule: AppModule = {
     { path: '/cuentas/:id', title: 'Cuenta', render: (p) => html`<fp-account-detail .accountId=${p.id}></fp-account-detail>` },
   ],
   nav: [{ path: '/cuentas', label: 'Cuentas', icon: 'bank', order: 20, mobile: true }],
-  widgets: [{ id: 'balances', order: 10, span: 4, render: () => html`<fp-balances-widget></fp-balances-widget>` }],
+  widgets: [{ id: 'balances', title: 'Saldo por cuenta', order: 10, span: 4, render: () => html`<fp-balances-widget></fp-balances-widget>` }],
 };
