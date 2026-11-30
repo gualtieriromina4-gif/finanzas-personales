@@ -40,6 +40,15 @@ export const SCHEMA_VERSIONS: SchemaVersion[] = [
       exchangeRates: '&id, date, [currency+type+date]',
     },
   },
+  {
+    version: 3,
+    description: 'E2 — Reglas recurrentes, ocurrencias (confirmadas/omitidas) y feriados',
+    stores: {
+      rules: '&id, type, active',
+      occurrences: '&id, ruleId, period, status',
+      holidays: '&id, date',
+    },
+  },
 ];
 
 export const CURRENT_SCHEMA_VERSION = SCHEMA_VERSIONS[SCHEMA_VERSIONS.length - 1].version;

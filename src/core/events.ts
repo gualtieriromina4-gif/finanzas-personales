@@ -20,14 +20,23 @@ export function on<K extends keyof AppEvents>(event: K, handler: Handler<K>): ()
   return () => handlers.get(event)?.delete(handler);
 }
 
+/**
+ * Los avisos se entregan en el próximo ciclo (setTimeout), nunca de forma sincrónica.
+ * Así, si se emiten dentro de una transacción de la base, los oyentes (que suelen
+ * releer datos) corren fuera de ella y no la interrumpen ni la extienden.
+ */
 export function emit<K extends keyof AppEvents>(event: K, payload: AppEvents[K]): void {
-  handlers.get(event)?.forEach((h) => {
-    try {
-      h(payload);
-    } catch (e) {
-      console.error(`[events] error en handler de ${String(event)}`, e);
-    }
-  });
+  const list = handlers.get(event);
+  if (!list?.size) return;
+  setTimeout(() => {
+    list.forEach((h) => {
+      try {
+        h(payload);
+      } catch (e) {
+        console.error(`[events] error en handler de ${String(event)}`, e);
+      }
+    });
+  }, 0);
 }
 
 export function toast(message: string, kind: AppEvents['toast']['kind'] = 'info'): void {

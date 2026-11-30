@@ -25,6 +25,8 @@ export interface Settings {
   defaultRateType: 'oficial' | 'mep' | 'blue' | 'tarjeta';
   /** Marca interna: categorías sugeridas ya creadas. */
   categoriesSeeded: boolean;
+  /** Versión del listado de feriados ya cargado (para sumar años nuevos sin duplicar). */
+  holidaysSeedVersion: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -38,6 +40,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lastBackupAt: null,
   defaultRateType: 'mep',
   categoriesSeeded: false,
+  holidaysSeedVersion: 0,
 };
 
 interface SettingRow {
@@ -68,7 +71,7 @@ export async function setSetting<K extends keyof Settings>(key: K, value: Settin
     const before = await db.table('settings').get(key);
     await db.table('settings').put({ key, value, updatedAt: nowISO() });
     // El sello del último backup no se audita para no llenar el historial.
-    if (key !== 'lastBackupAt' && key !== 'categoriesSeeded') await writeAudit('settings', key, before ? 'update' : 'create', before?.value ?? null, value);
+    if (key !== 'lastBackupAt' && key !== 'categoriesSeeded' && key !== 'holidaysSeedVersion') await writeAudit('settings', key, before ? 'update' : 'create', before?.value ?? null, value);
   });
   cache = { ...getSettings(), [key]: value };
   emit('settings:changed', { key });

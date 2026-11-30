@@ -1,6 +1,6 @@
 # Arquitectura — App de Finanzas Personales
 
-Estado: **aprobada** (29/11/2026). E0 aprobada; E1 construida, pendiente de aprobación.
+Estado: **aprobada** (29/11/2026). E0 y E1 aprobadas; E2 construida, pendiente de aprobación.
 
 ---
 
@@ -160,8 +160,9 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 | Etapa | Estado |
 |---|---|
 | E0 Base | Aprobada y publicada |
-| E1 Cuentas y movimientos | Construida (36 tests OK), pendiente de aprobación |
-| E2 en adelante | Pendientes |
+| E1 Cuentas y movimientos | Aprobada y publicada |
+| E2 Reglas recurrentes | Construida (51 tests OK), pendiente de aprobación |
+| E3 en adelante | Pendientes |
 
 App publicada: https://gualtieriromina4-gif.github.io/finanzas-personales/
 Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
@@ -172,3 +173,17 @@ Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
 - Gastos con tarjeta ya se pueden cargar contra una cuenta "Tarjeta de crédito" (pasivo). Cierre, vencimiento y cuotas llegan en E3.
 - Categorías sugeridas creadas automáticamente la primera vez; se archivan, no se borran.
 - Valuación de USD con la cotización más reciente del tipo elegido (MEP por defecto).
+
+### Notas de implementación E2
+- Esquema v3: `rules`, `occurrences` (solo las confirmadas/omitidas; las pendientes se calculan), `holidays`.
+- Motor puro en `src/core/schedule.ts`: día fijo (con corrimiento a hábil) o N° día hábil; mensual, cada N meses o meses puntuales; vigencia desde/hasta.
+- Importes: fijo, % cada N meses, índice cada N meses (estimado a futuro con la inflación supuesta), proporción de otra regla (aguinaldo) y garantía (diferencia entre el alquiler nuevo y el depósito vigente).
+- Confirmar un previsto crea el movimiento real (origen `rule`) en una sola transacción; si el importe cambió, puede pasar a ser la nueva base. Deshacer elimina el movimiento (queda en el historial).
+- Plantillas de reglas (JSON) que se importan sumando, resolviendo cuentas y categorías por nombre. Los datos personales viajan en el archivo, nunca en el código.
+- Feriados 2026 (dic) y 2027 precargados y editables; aviso en noviembre si falta el año siguiente.
+- Los eventos de la app se entregan en el ciclo siguiente para no interferir con transacciones abiertas.
+
+### Supuestos a confirmar con Romi (E2)
+- Alquiler: se paga el día 10 desde Galicia.
+- Aguinaldo: 18 de junio y 18 de diciembre; el de la pareja, solo sobre la parte bancaria.
+- Garantía: falta el depósito vigente (alquiler de feb-2026).

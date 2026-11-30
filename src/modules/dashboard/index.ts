@@ -11,6 +11,6 @@ export const dashboardModule: AppModule = {
   nav: [{ path: '/', label: 'Inicio', icon: 'home', order: 0, mobile: true }],
   widgets: [
     { id: 'data-status', order: 900, span: 4, render: () => html`<fp-data-status-widget></fp-data-status-widget>` },
-    { id: 'roadmap', order: 910, span: 8, render: () => html`<fp-roadmap-widget></fp-roadmap-widget>` },
+    { id: 'roadmap', order: 910, span: 12, render: () => html`<fp-roadmap-widget></fp-roadmap-widget>` },
   ],
 };
