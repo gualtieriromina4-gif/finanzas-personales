@@ -66,4 +66,4 @@ tests/        tests unitarios
 | E10 Presupuestos | ✅ |
 | E11 Documentos y buscador | ✅ |
 | E12 PDF de tarjetas y conciliación | ✅ |
-| E13 Informes y salud financiera | ⏳ |
+| E13 Informes y salud financiera | ✅ |

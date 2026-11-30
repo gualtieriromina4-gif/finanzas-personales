@@ -1,6 +1,6 @@
 # Arquitectura — App de Finanzas Personales
 
-Estado: **aprobada** (29/11/2026). E0–E11 aprobadas; E12 construida, pendiente de aprobación. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
+Estado: **aprobada** (29/11/2026). E0–E12 aprobadas; E13 construida, pendiente de aprobación. Con E13 se completa el plan original. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
 
 ---
 
@@ -170,8 +170,8 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 | E9 Dashboard completo | Aprobada y publicada |
 | E10 Presupuestos | Aprobada y publicada |
 | E11 Documentos y buscador | Aprobada y publicada |
-| E12 PDF y conciliación | Construida (139 tests OK), pendiente de aprobación |
-| E13 | Pendiente |
+| E12 PDF y conciliación | Aprobada y publicada |
+| E13 Informes y salud financiera | Construida (143 tests OK), pendiente de aprobación |
 
 App publicada: https://gualtieriromina4-gif.github.io/finanzas-personales/
 Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
@@ -286,4 +286,12 @@ Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
 - Posibles duplicados ahora también contra lo importado desde otro archivo (ej. la transferencia que llegó en el extracto del banco de origen).
 - El formato recordado de un banco se usa solo si con él se leen al menos tantos movimientos como con la detección automática.
 - No se aprende la categoría "Otros gastos/ingresos" (es el comodín de lo no categorizado).
+
+### Notas de implementación E13
+- Lógica pura en `src/core/reports.ts`: agregación por mes y por categoría principal (devoluciones restan; transferencias no cuentan), totales, comparación por promedio mensual contra el período anterior de igual duración, comercios con más gasto y factores de ajuste por inflación.
+- "Pesos de hoy": cada mes se lleva a pesos del último mes con la serie INDEC guardada (E6) y la inflación supuesta para los meses sin dato.
+- Pantalla Informes: períodos (6 y 12 meses, este año, año pasado, meses a elección), KPIs con variación, ingresos y gastos por mes (barras + resultado), gastos por categoría contra el período anterior, dónde más gastaste (sin recurrentes), tabla categoría × mes, tasa de ahorro mensual, salud financiera mes a mes y patrimonio neto.
+- Esquema v10: `healthHistory` guarda el puntaje de salud de cada mes (se actualiza durante el mes; los cerrados quedan como historia).
+- Exportación a Excel (`write-excel-file`, se carga solo al exportar) con hojas Resumen, Categoría por mes, Comparación y Movimientos; "Imprimir / PDF" con estilos de impresión (sin menú ni botones).
+- Gráficos: `fp-bar-chart` (barras agrupadas con línea) y `fp-multi-line-chart` con etiquetas y unidades (dinero, %, número).
 

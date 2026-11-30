@@ -1,6 +1,6 @@
 # Módulo Asesor Financiero Inteligente — diseño
 
-Estado: **aprobado** (29/11/2026). Asesor y datos de mercado construidos en E6; simulador de estrategias construido en E7.
+Estado: **aprobado** (29/11/2026). Asesor y datos de mercado construidos en E6; simulador de estrategias construido en E7. Plan completo (E0–E13) al 30/11/2026.
 
 ---
 
@@ -118,7 +118,7 @@ La base ya existe desde E4: el flujo de fondos proyectado (`buildCashflow`) da l
 | E10 | Presupuestos ✅ |
 | E11 | Documentos y buscador ✅ |
 | E12 | PDF de tarjetas y conciliación (incluye tarjetas en USD) ✅ |
-| E13 | Informes e indicadores de salud |
+| E13 | Informes e indicadores de salud ✅ |
 
 ---
 
