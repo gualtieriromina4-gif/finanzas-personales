@@ -439,7 +439,7 @@ const ruleInvest: Rule = ({ p, s, longTerm, investableNow, debtPayoff, emergency
     message: `${calm ? 'Los próximos 3 meses no tienen compromisos grandes' : 'Aun considerando los pagos grandes previstos'}, tu fondo de emergencia${emergencyGap ? ' queda cubierto con lo apartado' : ' está completo'}${debtPayoff ? ' y ya separaste lo de las deudas caras' : ''}. ${p ? `Para tu perfil ${p.label.toLowerCase()}: ${mix}.` : 'Definí tu perfil para que te sugiera cómo repartirlo.'}`,
     why: `Es dinero que, según tu flujo proyectado, no vas a necesitar en los próximos 60 días ni para emergencias${s.goals.length ? ' ni para objetivos cercanos' : ''}. Puede ir a plazos más largos, donde el rendimiento esperado es mayor. Supuestos: inflación ${pct(a.inflationMonthly)}/mes, devaluación ${pct(a.devaluationMonthly)}/mes.`,
     data: [{ label: 'Libre en 60 días', value: m(investableNow + emergencyGap) }],
-    action: 'Comparar estrategias en el simulador (próxima etapa)',
+    action: 'Comparar estrategias en el Simulador (menú Simulador)',
     glossary: ['diversificar', 'horizonte'],
   }];
 };

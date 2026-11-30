@@ -1,6 +1,6 @@
 # Arquitectura — App de Finanzas Personales
 
-Estado: **aprobada** (29/11/2026). E0–E5 aprobadas; E6 construida, pendiente de aprobación. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
+Estado: **aprobada** (29/11/2026). E0–E6 aprobadas; E7 construida, pendiente de aprobación. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
 
 ---
 
@@ -164,8 +164,9 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 | E3 Tarjetas y cuotas | Aprobada y publicada |
 | E4 Flujo de fondos | Aprobada y publicada |
 | E5 Patrimonio, inversiones, préstamos y objetivos | Aprobada y publicada |
-| E6 Asesor financiero y datos de mercado | Construida (98 tests OK), pendiente de aprobación |
-| E7 en adelante | Pendientes |
+| E6 Asesor financiero y datos de mercado | Aprobada y publicada |
+| E7 Simulador de estrategias | Construida (106 tests OK), pendiente de aprobación |
+| E8 en adelante | Pendientes |
 
 App publicada: https://gualtieriromina4-gif.github.io/finanzas-personales/
 Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
@@ -227,4 +228,12 @@ Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
 - "Libre en 60 días" = mínimo entre el saldo mínimo proyectado a 60 días y el disponible menos los pagos de 15 días, menos el colchón.
 - `src/modules/advisor/service.ts` arma la situación real desde flujo de fondos, patrimonio, préstamos, objetivos y cuentas. El asesor nunca ejecuta operaciones.
 - Ualá, Naranja X y remuneradas no publican tasa en fuente abierta: se usa la TNA cargada en la cuenta.
+
+### Notas de implementación E7
+- Motor puro en `src/core/simulator.ts`: estrategia = reparto % por clase de instrumento, aplicado al capital inicial y a cada aporte. Simulación mensual a 60 meses.
+- Rendimientos por instrumento derivados de los supuestos (inflación, devaluación, TNA de plazo fijo y money market, renta variable en USD). Plazo fijo UVA y bonos CER = inflación + tasa real; dólar = devaluación; CEDEARs = devaluación + rendimiento en USD.
+- Tres escenarios como datos: Crisis (inflación ×1,6, devaluación ×3, tasas acompañan 50%, bolsa −18 pts), Base y Calma (inflación ×0,55, devaluación ×0,5).
+- Resultado en pesos nominales, pesos de hoy y dólares (MEP proyectado). Sensibilidad a la devaluación (×0,5 a ×3).
+- Capital inicial por defecto = "lo que podés invertir hoy" del asesor; aportes = variación mensual del flujo de fondos proyectado (los meses negativos retiran), después se ajusta por inflación.
+- Estrategias base + sugerida por perfil + propias (guardadas en Ajustes, `customStrategies`). Sin impuestos ni comisiones.
 

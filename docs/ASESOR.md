@@ -1,6 +1,6 @@
 # Módulo Asesor Financiero Inteligente — diseño
 
-Estado: **aprobado** (29/11/2026). Asesor y datos de mercado construidos en E6; el simulador de estrategias va en E7.
+Estado: **aprobado** (29/11/2026). Asesor y datos de mercado construidos en E6; simulador de estrategias construido en E7.
 
 ---
 
@@ -112,7 +112,7 @@ La base ya existe desde E4: el flujo de fondos proyectado (`buildCashflow`) da l
 | E4 | Flujo de fondos ✅ |
 | E5 | Patrimonio, **inversiones por instrumento, préstamos con tasa** y objetivos |
 | E6 | **Asesor v1** ✅: perfil, datos de mercado automáticos, diagnóstico, asignación por capas, recomendaciones con explicación |
-| E7 | **Simulador de estrategias** |
+| E7 | **Simulador de estrategias** ✅ |
 | E8 | Importar extractos CSV/Excel (adelantada) |
 | E9 | Dashboard completo |
 | E10 | Presupuestos |

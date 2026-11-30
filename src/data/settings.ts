@@ -1,3 +1,4 @@
+import type { Strategy } from '../core/simulator';
 import { getDB } from './db';
 import { writeAudit } from './audit';
 import { emit } from '../core/events';
@@ -43,6 +44,8 @@ export interface Settings {
   equityUsdReturnYearly: number;
   /** Banco para comparar plazo fijo (nombre como lo publica el BCRA; vacío = mejor de los grandes). */
   referenceBank: string;
+  /** Estrategias propias del simulador. */
+  customStrategies: Strategy[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -65,6 +68,7 @@ export const DEFAULT_SETTINGS: Settings = {
   expectedDevaluationMonthly: 1.5,
   equityUsdReturnYearly: 8,
   referenceBank: '',
+  customStrategies: [],
 };
 
 interface SettingRow {
