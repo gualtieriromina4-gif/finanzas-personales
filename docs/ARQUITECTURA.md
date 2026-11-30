@@ -1,6 +1,6 @@
 # Arquitectura — App de Finanzas Personales
 
-Estado: **aprobada** (29/11/2026). E0–E6 aprobadas; E7 construida, pendiente de aprobación. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
+Estado: **aprobada** (29/11/2026). E0–E7 aprobadas; E8 construida, pendiente de aprobación. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
 
 ---
 
@@ -165,8 +165,9 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 | E4 Flujo de fondos | Aprobada y publicada |
 | E5 Patrimonio, inversiones, préstamos y objetivos | Aprobada y publicada |
 | E6 Asesor financiero y datos de mercado | Aprobada y publicada |
-| E7 Simulador de estrategias | Construida (106 tests OK), pendiente de aprobación |
-| E8 en adelante | Pendientes |
+| E7 Simulador de estrategias | Aprobada y publicada |
+| E8 Importar extractos CSV/Excel | Construida (118 tests OK), pendiente de aprobación |
+| E9 en adelante | Pendientes |
 
 App publicada: https://gualtieriromina4-gif.github.io/finanzas-personales/
 Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
@@ -236,4 +237,14 @@ Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
 - Resultado en pesos nominales, pesos de hoy y dólares (MEP proyectado). Sensibilidad a la devaluación (×0,5 a ×3).
 - Capital inicial por defecto = "lo que podés invertir hoy" del asesor; aportes = variación mensual del flujo de fondos proyectado (los meses negativos retiran), después se ajusta por inflación.
 - Estrategias base + sugerida por perfil + propias (guardadas en Ajustes, `customStrategies`). Sin impuestos ni comisiones.
+
+### Notas de implementación E8
+- Esquema v7: `importProfiles` (formato recordado por firma de encabezado y cuenta) e `importBatches` (lotes importados, para deshacer).
+- Lectura en el dispositivo (nada se sube): CSV/TXT con detección de separador y codificación (UTF-8 o Windows-1252), Excel .xlsx (`read-excel-file`) y los ".xls" que en realidad son tablas HTML. El .xls binario viejo y el PDF se rechazan con instrucciones. Las librerías se cargan solo al importar.
+- Lógica pura en `src/core/importing.ts`: encabezado y columnas automáticas (fecha, descripción, importe con signo o débito/crédito, saldo, referencia), fechas dd/mm/aaaa, mm/dd, aaaa-mm-dd, fechas y números de Excel, importes argentinos ("1.234,56", "(1.234,56)", "1.234,56-").
+- Duplicados: huella por fecha + importe + descripción normalizada + n° de repetición (dos cafés iguales el mismo día son dos movimientos). "Ya importado" si la huella existe; "posible duplicado" si hay un movimiento no importado con el mismo importe en ±3 días (carga manual o regla). Ambos se omiten por defecto.
+- Movimientos anteriores al saldo inicial: omitidos por defecto; si se incluyen, el saldo inicial se corre para que el saldo de hoy no cambie (reversible al deshacer).
+- Categorías sugeridas: primero por tu historial (descripción exacta o palabras clave del comercio), después por palabras clave (datos en `KEYWORD_CATEGORIES`). Elegir una categoría la aplica a las filas parecidas. Transferencias a cuentas propias sugeridas por nombre ("TRANSFERENCIA A MERCADO PAGO").
+- Control de saldo: compara el saldo final del extracto con el de la app después de importar.
+- Alta masiva en una sola transacción (`createTxBulk`), origen `import`, `sourceRef = imp:<lote>:<huella>`. Deshacer = borrado lógico del lote (`removeTxBulk`).
 

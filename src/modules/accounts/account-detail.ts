@@ -72,6 +72,7 @@ export class FpAccountDetail extends LitElement {
           <h1><span class="dot big" style="background:${a.color}"></span>${a.name} ${a.archived ? html`<span class="badge">Archivada</span>` : null}</h1>
           <p class="sub">${SUBTYPES[a.subtype].label}${a.institution ? ` · ${a.institution}` : ''} · ${a.currency}</p>
         </div>
+        ${a.kind === 'liquid' || a.kind === 'liability' ? html`<a class="btn" href="#/importar?cuenta=${a.id}">${icon('upload', 17)} Importar extracto</a>` : null}
         <a class="btn" href="#/cuentas/${a.id}/editar">${icon('edit', 17)} Editar</a>
       </div>
 

@@ -61,7 +61,7 @@ tests/        tests unitarios
 | E5 Patrimonio, inversiones, préstamos y objetivos | ✅ |
 | E6 Asesor financiero y datos de mercado automáticos | ✅ |
 | E7 Simulador de estrategias | ✅ |
-| E8 Importar extractos CSV/Excel | ⏳ |
+| E8 Importar extractos CSV/Excel | ✅ |
 | E9 Dashboard completo | ⏳ |
 | E10 Presupuestos | ⏳ |
 | E11 Documentos y buscador | ⏳ |

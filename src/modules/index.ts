@@ -19,7 +19,8 @@ import { goalsModule } from './goals';
 import { advisorModule } from './advisor';
 import { marketModule } from './market';
 import { simulatorModule } from './simulator';
+import { importerModule } from './importer';
 import { holidaysModule } from './holidays';
 import { settingsModule } from './settings';
 
-export const MODULES: AppModule[] = [dashboardModule, cashflowModule, transactionsModule, rulesModule, accountsModule, cardsModule, networthModule, goalsModule, advisorModule, simulatorModule, marketModule, loansModule, categoriesModule, fxModule, holidaysModule, settingsModule];
+export const MODULES: AppModule[] = [dashboardModule, cashflowModule, transactionsModule, importerModule, rulesModule, accountsModule, cardsModule, networthModule, goalsModule, advisorModule, simulatorModule, marketModule, loansModule, categoriesModule, fxModule, holidaysModule, settingsModule];

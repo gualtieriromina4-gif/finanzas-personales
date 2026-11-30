@@ -75,6 +75,14 @@ export const SCHEMA_VERSIONS: SchemaVersion[] = [
       marketData: '&id',
     },
   },
+  {
+    version: 7,
+    description: 'E8 — Importación de extractos: formatos recordados y lotes importados',
+    stores: {
+      importProfiles: '&id, signature',
+      importBatches: '&id, accountId, importedAt',
+    },
+  },
 ];
 
 export const CURRENT_SCHEMA_VERSION = SCHEMA_VERSIONS[SCHEMA_VERSIONS.length - 1].version;

@@ -11,9 +11,12 @@
   },
   "dependencies": {
     "dexie": "^4.4.7",
-    "lit": "^3.3.3"
+    "lit": "^3.3.3",
+    "papaparse": "^5.7.1",
+    "read-excel-file": "^9.3.20"
   },
   "devDependencies": {
+    "@types/papaparse": "^5.5.2",
     "fake-indexeddb": "^6.2.8",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",

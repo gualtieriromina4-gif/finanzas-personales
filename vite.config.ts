@@ -5,6 +5,7 @@ import pkg from './package.json' with { type: 'json' };
 export default defineConfig({
   // Rutas relativas: funciona en GitHub Pages (/finanzas-personales/) o en cualquier carpeta.
   base: './',
+  build: { chunkSizeWarningLimit: 800 },
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
     VitePWA({

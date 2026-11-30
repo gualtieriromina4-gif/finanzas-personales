@@ -65,6 +65,26 @@ export async function createTx(input: TxFormData): Promise<Transaction> {
   return tx;
 }
 
+/** Crea muchos movimientos en una sola transacción (importaciones). Todo o nada. */
+export async function createTxBulk(inputs: TxFormData[]): Promise<Transaction[]> {
+  const db = getDB();
+  const now = nowISO();
+  const out: Transaction[] = [];
+  await db.transaction('rw', [...TABLES], async () => {
+    for (const input of inputs) {
+      const id = newId();
+      const tx: Transaction = { ...clean(input), source: input.source ?? 'manual', sourceRef: input.sourceRef ?? null, id, createdAt: now, updatedAt: now, deletedAt: null, rev: 1 };
+      const postings = await draftPostings(input, id, tx.date, tx.status);
+      await db.table('transactions').add(tx);
+      await db.table('postings').bulkAdd(postings);
+      await writeAudit('transactions', id, 'create', null, { tx, postings });
+      out.push(tx);
+    }
+  });
+  if (out.length) emit('data:changed', { table: 'transactions' });
+  return out;
+}
+
 export async function updateTx(id: string, input: TxFormData): Promise<Transaction> {
   const db = getDB();
   let updated!: Transaction;
@@ -98,6 +118,22 @@ async function setDeleted(id: string, deletedAt: string | null) {
 /** Borrado lógico: el movimiento deja de contar pero queda en el historial. */
 export const removeTx = (id: string) => setDeleted(id, nowISO());
 export const restoreTx = (id: string) => setDeleted(id, null);
+
+/** Borrado lógico de varios movimientos en una sola transacción (deshacer una importación). */
+export async function removeTxBulk(ids: string[]): Promise<void> {
+  const db = getDB();
+  const at = nowISO();
+  await db.transaction('rw', [...TABLES], async () => {
+    for (const id of ids) {
+      const before = await getTx(id);
+      if (!before || before.tx.deletedAt) continue;
+      await db.table('transactions').put({ ...before.tx, deletedAt: at, updatedAt: at, rev: before.tx.rev + 1 });
+      await db.table('postings').where('transactionId').equals(id).modify({ deletedAt: at });
+      await writeAudit('transactions', id, 'delete', before, null);
+    }
+  });
+  if (ids.length) emit('data:changed', { table: 'transactions' });
+}
 
 export async function getTx(id: string): Promise<TxWithPostings | undefined> {
   const db = getDB();
