@@ -60,6 +60,46 @@ export interface SearchProvider {
   search: (query: string) => Promise<SearchResult[]>;
 }
 
+/**
+ * Flujos esperados: todo ingreso o egreso futuro que algún módulo sabe prever
+ * (reglas recurrentes, pagos de tarjeta, etc.). La Agenda y el flujo de fondos (E4)
+ * los consumen sin conocer al módulo que los genera.
+ */
+export interface FlowItem {
+  key: string;
+  providerId: string;
+  date: string; // ISODate
+  amount: number | null; // centavos, positivo
+  currency: 'ARS' | 'USD';
+  direction: 'in' | 'out';
+  title: string;
+  subtitle?: string;
+  accountId: string | null;
+  status: 'pending' | 'overdue' | 'confirmed' | 'skipped';
+  estimated: boolean;
+  href?: string;
+  canSkip: boolean;
+  /** Permite "usar este importe para los próximos". */
+  canForward: boolean;
+  note?: string;
+  raw: unknown;
+}
+
+export interface FlowConfirmInput {
+  amount: number;
+  date: string;
+  accountId: string;
+  applyForward: boolean;
+}
+
+export interface FlowProvider {
+  id: string;
+  list: (from: string, to: string) => Promise<FlowItem[]>;
+  confirm: (item: FlowItem, input: FlowConfirmInput) => Promise<void>;
+  skip?: (item: FlowItem) => Promise<void>;
+  reopen?: (item: FlowItem) => Promise<void>;
+}
+
 /** Acción rápida (botón flotante "+" del shell). */
 export interface QuickAction {
   label: string;
@@ -79,6 +119,7 @@ export interface AppModule {
   alerts?: AlertProvider[];
   search?: SearchProvider[];
   quickActions?: QuickAction[];
+  flows?: FlowProvider[];
   /** Inicialización opcional (ej. suscribirse a eventos). */
   init?: () => Promise<void> | void;
 }
@@ -98,6 +139,7 @@ export const registry = {
   alertProviders: () => modules.flatMap((m) => m.alerts ?? []),
   searchProviders: () => modules.flatMap((m) => m.search ?? []),
   quickActions: () => modules.flatMap((m) => m.quickActions ?? []).sort((a, b) => a.order - b.order),
+  flowProviders: () => modules.flatMap((m) => m.flows ?? []),
 };
 
 const LEVEL_ORDER: Record<AlertLevel, number> = { danger: 0, warning: 1, info: 2, success: 3 };
@@ -111,4 +153,17 @@ export async function collectAlerts(): Promise<AppAlert[]> {
 
 export async function initModules(): Promise<void> {
   for (const m of modules) await m.init?.();
+}
+
+/** Todos los flujos esperados entre dos fechas, ordenados por fecha. */
+export async function collectFlows(from: string, to: string): Promise<FlowItem[]> {
+  const res = await Promise.allSettled(registry.flowProviders().map((p) => p.list(from, to)));
+  res.forEach((r) => r.status === 'rejected' && console.error('[flows]', r.reason));
+  return res
+    .flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.direction.localeCompare(b.direction) || a.title.localeCompare(b.title));
+}
+
+export function flowProvider(id: string): FlowProvider | undefined {
+  return registry.flowProviders().find((p) => p.id === id);
 }

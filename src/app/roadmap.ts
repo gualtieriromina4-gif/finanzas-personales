@@ -9,8 +9,8 @@ export interface Stage {
 export const ROADMAP: Stage[] = [
   { id: 'E0', name: 'Base', detail: 'Estructura, diseño, base de datos, backup', status: 'done' },
   { id: 'E1', name: 'Cuentas y movimientos', detail: 'Cuentas, categorías, monedas, gastos, transferencias', status: 'done' },
-  { id: 'E2', name: 'Reglas recurrentes', detail: 'Feriados, sueldos, aguinaldo, fijos, alquiler ICL', status: 'current' },
-  { id: 'E3', name: 'Tarjetas y cuotas', detail: 'Tarjetas, cuotas, resúmenes, pagos', status: 'next' },
+  { id: 'E2', name: 'Reglas recurrentes', detail: 'Feriados, sueldos, aguinaldo, fijos, alquiler ICL', status: 'done' },
+  { id: 'E3', name: 'Tarjetas y cuotas', detail: 'Tarjetas, cuotas, resúmenes, pagos', status: 'current' },
   { id: 'E4', name: 'Flujo de fondos', detail: 'Proyección, disponible hoy, capacidad de compra', status: 'next' },
   { id: 'E5', name: 'Dashboard', detail: 'Panel principal y alertas', status: 'next' },
   { id: 'E6', name: 'Presupuestos', detail: 'Por categoría con semáforo', status: 'next' },

@@ -49,6 +49,15 @@ export const SCHEMA_VERSIONS: SchemaVersion[] = [
       holidays: '&id, date',
     },
   },
+  {
+    version: 4,
+    description: 'E3 — Tarjetas, planes de cuotas e índice por origen en movimientos',
+    stores: {
+      cards: '&id, accountId',
+      installmentPlans: '&id, cardId, firstStatement',
+      transactions: '&id, date, type, status, sourceRef',
+    },
+  },
 ];
 
 export const CURRENT_SCHEMA_VERSION = SCHEMA_VERSIONS[SCHEMA_VERSIONS.length - 1].version;

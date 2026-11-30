@@ -8,8 +8,7 @@ import { icon } from '../../ui/icons';
 import { money } from '../../ui/format';
 import { listAccounts } from '../accounts/service';
 import type { Account } from '../accounts/model';
-import { agenda, confirmOccurrence, skipOccurrence, reopenOccurrence } from './service';
-import type { AgendaItem } from './model';
+import { collectFlows, flowProvider, type FlowItem } from '../../app/registry';
 
 interface Editing {
   key: string;
@@ -22,7 +21,7 @@ interface Editing {
 
 export class FpAgenda extends LitElement {
   static properties = { items: { state: true }, months: { state: true }, editing: { state: true }, showDone: { state: true } };
-  declare items: AgendaItem[] | null;
+  declare items: FlowItem[] | null;
   declare months: number;
   declare editing: Editing | null;
   declare showDone: boolean;
@@ -51,21 +50,22 @@ export class FpAgenda extends LitElement {
   private async load() {
     const t = today();
     this.accounts = await listAccounts({ includeArchived: true });
-    this.items = await agenda(addDays(t, -62), addMonths(t, this.months));
+    this.items = await collectFlows(addDays(t, -62), addMonths(t, this.months));
   }
 
-  private startConfirm(i: AgendaItem) {
+  private startConfirm(i: FlowItem) {
+    const liquid = this.accounts.find((a) => a.kind === 'liquid' && !a.archived);
     this.editing = {
-      key: i.occ.key,
-      amount: i.occ.amount != null ? formatMoney(i.occ.amount, 'ARS', { symbol: false }) : '',
-      date: i.occ.date > today() ? today() : i.occ.date,
-      accountId: i.rule.accountId,
-      applyForward: i.rule.adjustment?.kind !== 'linked' && i.rule.adjustment?.kind !== 'deposit',
+      key: i.key,
+      amount: i.amount != null ? formatMoney(i.amount, 'ARS', { symbol: false }) : '',
+      date: i.date > today() ? today() : i.date,
+      accountId: i.accountId ?? liquid?.id ?? '',
+      applyForward: i.canForward,
       error: '',
     };
   }
 
-  private async doConfirm(i: AgendaItem) {
+  private async doConfirm(i: FlowItem) {
     const e = this.editing!;
     const amount = parseMoney(e.amount);
     if (amount == null || amount <= 0) {
@@ -73,84 +73,87 @@ export class FpAgenda extends LitElement {
       return;
     }
     try {
-      await confirmOccurrence(i, { amount, date: e.date, accountId: e.accountId, applyForward: e.applyForward });
+      await flowProvider(i.providerId)!.confirm(i, { amount, date: e.date, accountId: e.accountId, applyForward: e.applyForward });
     } catch (err) {
       this.editing = { ...e, error: err instanceof LedgerError ? err.message : 'No se pudo confirmar.' };
       if (!(err instanceof LedgerError)) console.error(err);
       return;
     }
     this.editing = null;
-    toast(`${i.rule.name}: confirmado y registrado en Movimientos`, 'success');
+    toast(`${i.title}: confirmado y registrado en Movimientos`, 'success');
   }
 
-  private async doSkip(i: AgendaItem) {
-    await skipOccurrence(i);
-    toast(`${i.rule.name} de ${formatMonth(i.occ.period)}: omitido`, 'info');
+  private async doSkip(i: FlowItem) {
+    await flowProvider(i.providerId)!.skip!(i);
+    toast(`${i.title} (${formatDate(i.date)}): omitido`, 'info');
   }
 
-  private async doReopen(i: AgendaItem) {
-    await reopenOccurrence(i);
-    toast(i.state?.transactionId ? 'Confirmación deshecha: el movimiento se eliminó' : 'Vuelve a estar pendiente', 'info');
+  private async doReopen(i: FlowItem) {
+    await flowProvider(i.providerId)!.reopen!(i);
+    toast(i.status === 'confirmed' ? 'Confirmación deshecha: el movimiento se eliminó' : 'Vuelve a estar pendiente', 'info');
   }
 
-  private amountCell(i: AgendaItem) {
-    const v = i.state?.status === 'confirmed' && i.state.amount != null ? i.state.amount : i.occ.amount;
+  private amountCell(i: FlowItem) {
+    const v = i.amount;
     if (v == null) return html`<span class="badge warning">Completar</span>`;
-    const m = i.rule.type === 'income' ? money(v, 'ARS', { tone: 'income', signed: true }) : money(-v);
-    return html`${m}${i.occ.estimated && i.status !== 'confirmed' ? html`<span class="est">estimado</span>` : null}`;
+    const m = i.direction === 'in' ? money(v, i.currency, { tone: 'income', signed: true }) : money(-v, i.currency);
+    return html`${m}${i.estimated && i.status !== 'confirmed' ? html`<span class="est">estimado</span>` : null}`;
   }
 
-  private row(i: AgendaItem) {
-    const editing = this.editing?.key === i.occ.key;
-    const acc = this.accounts.find((a) => a.id === i.rule.accountId);
+  private row(i: FlowItem) {
+    const editing = this.editing?.key === i.key;
+    const acc = i.accountId ? this.accounts.find((a) => a.id === i.accountId) : undefined;
     const done = i.status === 'confirmed' || i.status === 'skipped';
+    const canReopen = !!flowProvider(i.providerId)?.reopen;
     return html`<div class="item ${i.status}">
       <div class="r1">
         <div class="when">
-          <span class="d num">${i.occ.date.slice(8, 10)}</span>
-          <span class="m">${formatDate(i.occ.date, 'long').split(' ')[0].slice(0, 3)}</span>
+          <span class="d num">${i.date.slice(8, 10)}</span>
+          <span class="m">${formatDate(i.date, 'long').split(' ')[0].slice(0, 3)}</span>
         </div>
         <div class="main">
-          <a class="t" href="#/recurrentes/${i.rule.id}">${i.rule.name}</a>
-          <span class="s">${acc?.name ?? '?'}${i.status === 'overdue' ? html` · <span class="late">vencido</span>` : ''}${i.status === 'confirmed' ? ' · confirmado' : ''}${i.status === 'skipped' ? ' · omitido' : ''}</span>
+          <a class="t" href=${i.href ?? '#/agenda'}>${i.title}</a>
+          <span class="s">${i.subtitle ? `${i.subtitle} · ` : ''}${acc?.name ?? (i.providerId === 'cards' ? 'Cuenta a definir' : '?')}${i.status === 'overdue' ? html` · <span class="late">vencido</span>` : ''}${i.status === 'confirmed' ? (i.providerId === 'cards' ? ' · pagado' : ' · confirmado') : ''}${i.status === 'skipped' ? ' · omitido' : ''}</span>
         </div>
         <div class="amt">${this.amountCell(i)}</div>
         <div class="acts">
           ${done
-            ? html`<button class="icon-btn" title="Deshacer" @click=${() => this.doReopen(i)}>${icon('undo', 18)}</button>`
+            ? canReopen ? html`<button class="icon-btn" title="Deshacer" @click=${() => this.doReopen(i)}>${icon('undo', 18)}</button>` : html`<span class="icon-btn"></span>`
             : editing
               ? null
-              : html`<button class="btn ok" @click=${() => this.startConfirm(i)}>${icon('ok', 16)} <span class="lbl">Confirmar</span></button>
-                  <button class="icon-btn" title="Omitir este mes" @click=${() => this.doSkip(i)}>${icon('skip', 18)}</button>`}
+              : html`<button class="btn ok" @click=${() => this.startConfirm(i)}>${icon('ok', 16)} <span class="lbl">${i.providerId === 'cards' ? 'Pagar' : 'Confirmar'}</span></button>
+                  ${i.canSkip ? html`<button class="icon-btn" title="Omitir este mes" @click=${() => this.doSkip(i)}>${icon('skip', 18)}</button>` : html`<span class="icon-btn"></span>`}`}
         </div>
       </div>
       ${editing ? this.confirmForm(i) : null}
     </div>`;
   }
 
-  private confirmForm(i: AgendaItem) {
+  private confirmForm(i: FlowItem) {
     const e = this.editing!;
     const amount = parseMoney(e.amount);
-    const differs = amount != null && i.occ.amount != null && amount !== i.occ.amount;
-    const canForward = i.rule.adjustment?.kind !== 'linked' && i.rule.adjustment?.kind !== 'deposit';
+    const differs = amount != null && i.amount != null && amount !== i.amount;
+    const canForward = i.canForward;
+    const isCard = i.providerId === 'cards';
     return html`<div class="confirm">
       <div class="form-grid">
-        <div class="field"><label>Importe real</label><input inputmode="decimal" .value=${e.amount} @input=${(ev: Event) => (this.editing = { ...e, amount: (ev.target as HTMLInputElement).value })} /></div>
+        <div class="field"><label>${isCard ? 'Importe pagado' : 'Importe real'}</label><input inputmode="decimal" .value=${e.amount} @input=${(ev: Event) => (this.editing = { ...e, amount: (ev.target as HTMLInputElement).value })} /></div>
         <div class="field"><label>Fecha</label><input type="date" .value=${e.date} @change=${(ev: Event) => (this.editing = { ...e, date: (ev.target as HTMLInputElement).value })} /></div>
-        <div class="field"><label>Cuenta</label>
+        <div class="field"><label>${isCard ? 'Pagar desde' : 'Cuenta'}</label>
           <select @change=${(ev: Event) => (this.editing = { ...e, accountId: (ev.target as HTMLSelectElement).value })}>
-            ${this.accounts.filter((a) => !a.archived || a.id === e.accountId).map((a) => html`<option value=${a.id} ?selected=${a.id === e.accountId}>${a.name}</option>`)}
+            ${this.accounts.filter((a) => (!a.archived || a.id === e.accountId) && (!isCard || a.kind === 'liquid')).map((a) => html`<option value=${a.id} ?selected=${a.id === e.accountId}>${a.name}</option>`)}
           </select>
         </div>
       </div>
       ${differs && canForward
         ? html`<label class="chk"><input type="checkbox" .checked=${e.applyForward} @change=${(ev: Event) => (this.editing = { ...e, applyForward: (ev.target as HTMLInputElement).checked })} />
-            Usar este importe para los próximos meses${i.rule.adjustment?.kind === 'index' || i.rule.adjustment?.kind === 'percent' ? ' (y como base de los próximos ajustes)' : ''}</label>`
+            Usar este importe para los próximos meses</label>`
         : null}
-      ${i.rule.adjustment?.kind === 'deposit' ? html`<p class="muted small">Al confirmar, el depósito vigente pasa a ser el alquiler de este mes.</p>` : null}
+      ${i.note ? html`<p class="muted small">${i.note}</p>` : null}
+      ${isCard ? html`<p class="muted small">Se registra como transferencia a la tarjeta. Si pagás menos del total, el resto queda como deuda en el próximo resumen.</p>` : null}
       ${e.error ? html`<p class="error">${e.error}</p>` : null}
       <div class="row">
-        <button class="btn primary" @click=${() => this.doConfirm(i)}>Confirmar y registrar</button>
+        <button class="btn primary" @click=${() => this.doConfirm(i)}>${isCard ? 'Registrar pago' : 'Confirmar y registrar'}</button>
         <button class="btn" @click=${() => (this.editing = null)}>Cancelar</button>
       </div>
     </div>`;
@@ -161,20 +164,20 @@ export class FpAgenda extends LitElement {
     if (!items) return html`<div class="page"></div>`;
     const t = today();
     const overdue = items.filter((i) => i.status === 'overdue');
-    const future = items.filter((i) => i.occ.date >= t && (this.showDone || (i.status !== 'confirmed' && i.status !== 'skipped')));
-    const pastDone = this.showDone ? items.filter((i) => i.occ.date < t && i.status !== 'overdue') : [];
-    const in30 = items.filter((i) => i.occ.date >= t && i.occ.date <= addDays(t, 30) && (i.status === 'pending'));
-    const sum = (type: 'income' | 'expense') => in30.filter((i) => i.rule.type === type).reduce((a, i) => a + (i.occ.amount ?? 0), 0 as Cents);
-    const byMonth = new Map<string, AgendaItem[]>();
+    const future = items.filter((i) => i.date >= t && (this.showDone || (i.status !== 'confirmed' && i.status !== 'skipped')));
+    const pastDone = this.showDone ? items.filter((i) => i.date < t && i.status !== 'overdue') : [];
+    const in30 = items.filter((i) => i.date >= t && i.date <= addDays(t, 30) && i.status === 'pending' && i.currency === 'ARS');
+    const sum = (dir: 'in' | 'out') => in30.filter((i) => i.direction === dir).reduce((a, i) => a + (i.amount ?? 0), 0 as Cents);
+    const byMonth = new Map<string, FlowItem[]>();
     for (const i of [...pastDone, ...future]) {
-      const k = monthKey(i.occ.date);
+      const k = monthKey(i.date);
       if (!byMonth.has(k)) byMonth.set(k, []);
       byMonth.get(k)!.push(i);
     }
 
     return html`<div class="page">
       <div class="page-header">
-        <div><h1>Agenda</h1><p class="sub">Ingresos y vencimientos previstos por tus reglas recurrentes</p></div>
+        <div><h1>Agenda</h1><p class="sub">Ingresos, vencimientos y pagos de tarjeta previstos</p></div>
         <div class="row">
           <a class="btn" href="#/recurrentes">${icon('repeat', 17)} Recurrentes</a>
           <a class="btn primary" href="#/recurrentes/nueva">${icon('plus', 17)} Nueva regla</a>
@@ -186,8 +189,8 @@ export class FpAgenda extends LitElement {
             <a class="btn primary" href="#/recurrentes/nueva">Crear regla</a> <a class="btn" href="#/recurrentes?importar=1">Importar plantilla</a></div>`
         : html`
           <div class="summary">
-            <div class="card sum-card"><span class="muted small">Ingresos próximos 30 días</span><strong class="pos">${money(sum('income'))}</strong></div>
-            <div class="card sum-card"><span class="muted small">Egresos próximos 30 días</span><strong>${money(sum('expense'))}</strong></div>
+            <div class="card sum-card"><span class="muted small">Ingresos próximos 30 días</span><strong class="pos">${money(sum('in'))}</strong></div>
+            <div class="card sum-card"><span class="muted small">Egresos próximos 30 días</span><strong>${money(sum('out'))}</strong></div>
           </div>
 
           ${overdue.length
@@ -200,7 +203,7 @@ export class FpAgenda extends LitElement {
           ${[...byMonth.entries()].map(
             ([m, list]) => html`<section class="card group">
               <div class="card-head"><h2>${formatMonth(m).replace(/^./, (c) => c.toUpperCase())}</h2>
-                <span class="hint">${money(list.filter((i) => i.rule.type === 'income').reduce((a, i) => a + (i.occ.amount ?? 0), 0))} / ${money(-list.filter((i) => i.rule.type === 'expense').reduce((a, i) => a + (i.occ.amount ?? 0), 0))}</span>
+                <span class="hint">${money(list.filter((i) => i.direction === 'in').reduce((a, i) => a + (i.amount ?? 0), 0))} / ${money(-list.filter((i) => i.direction === 'out').reduce((a, i) => a + (i.amount ?? 0), 0))}</span>
               </div>
               ${list.map((i) => this.row(i))}
             </section>`,

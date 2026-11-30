@@ -11,7 +11,8 @@ import { transactionsModule } from './transactions';
 import { categoriesModule } from './categories';
 import { fxModule } from './fx';
 import { rulesModule } from './rules';
+import { cardsModule } from './cards';
 import { holidaysModule } from './holidays';
 import { settingsModule } from './settings';
 
-export const MODULES: AppModule[] = [dashboardModule, transactionsModule, rulesModule, accountsModule, categoriesModule, fxModule, holidaysModule, settingsModule];
+export const MODULES: AppModule[] = [dashboardModule, transactionsModule, rulesModule, accountsModule, cardsModule, categoriesModule, fxModule, holidaysModule, settingsModule];

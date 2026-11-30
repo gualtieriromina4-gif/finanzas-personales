@@ -300,6 +300,9 @@ export class FpTxForm extends LitElement {
             : null}
           <div class="field"><label>Descripción (opcional)</label><input .value=${this.description} @input=${(e: Event) => (this.description = (e.target as HTMLInputElement).value)} /></div>
         </div>
+        ${t === 'expense' && from?.subtype === 'card' && !this.txId
+          ? html`<p class="small hint-cuotas">¿Es en cuotas? <a href="#/cuotas/nueva?cuenta=${from.id}">Cargala como compra en cuotas</a> y se generan solas.</p>`
+          : null}
         <div class="field"><label>Observaciones</label><textarea rows="2" .value=${this.notes} @input=${(e: Event) => (this.notes = (e.target as HTMLTextAreaElement).value)}></textarea></div>
 
         ${this.error ? html`<p class="error">${this.error}</p>` : null}
@@ -319,6 +322,8 @@ export class FpTxForm extends LitElement {
     css`
       .narrow { max-width: 760px; }
       .types { align-self: flex-start; flex-wrap: wrap; }
+      .hint-cuotas { background: var(--c-info-soft); color: var(--c-info); padding: 9px 12px; border-radius: var(--radius-sm); }
+      .hint-cuotas a { color: inherit; font-weight: 600; }
       .amount-row { display: flex; align-items: center; gap: 8px; border-bottom: 2px solid var(--border); padding: 4px 0 8px; }
       .amount-row:focus-within { border-color: var(--c-primary); }
       .cur { font-size: 26px; color: var(--text-3); font-weight: 600; }

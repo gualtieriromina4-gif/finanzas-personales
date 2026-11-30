@@ -60,7 +60,10 @@ export class FpAccounts extends LitElement {
     return html`<div class="page">
       <div class="page-header">
         <div><h1>Cuentas</h1><p class="sub">Saldos al ${formatDate(today())}</p></div>
-        <a class="btn primary" href="#/cuentas/nueva">${icon('plus', 17)} Nueva cuenta</a>
+        <div class="row">
+          <a class="btn" href="#/tarjetas">${icon('wallet', 17)} Tarjetas</a>
+          <a class="btn primary" href="#/cuentas/nueva">${icon('plus', 17)} Nueva cuenta</a>
+        </div>
       </div>
 
       ${d.accounts.length === 0 ? this.renderSuggestions() : html`

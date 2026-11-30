@@ -1,6 +1,6 @@
 # Arquitectura — App de Finanzas Personales
 
-Estado: **aprobada** (29/11/2026). E0 y E1 aprobadas; E2 construida, pendiente de aprobación.
+Estado: **aprobada** (29/11/2026). E0, E1 y E2 aprobadas; E3 construida, pendiente de aprobación.
 
 ---
 
@@ -161,8 +161,9 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 |---|---|
 | E0 Base | Aprobada y publicada |
 | E1 Cuentas y movimientos | Aprobada y publicada |
-| E2 Reglas recurrentes | Construida (51 tests OK), pendiente de aprobación |
-| E3 en adelante | Pendientes |
+| E2 Reglas recurrentes | Aprobada y publicada |
+| E3 Tarjetas y cuotas | Construida (62 tests OK), pendiente de aprobación |
+| E4 en adelante | Pendientes |
 
 App publicada: https://gualtieriromina4-gif.github.io/finanzas-personales/
 Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
@@ -187,3 +188,12 @@ Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
 - Alquiler: se paga el día 10 desde Galicia.
 - Aguinaldo: 18 de junio y 18 de diciembre; el de la pareja, solo sobre la parte bancaria.
 - Garantía: falta el depósito vigente (alquiler de feb-2026).
+
+### Notas de implementación E3
+- Esquema v4: `cards` (datos de la tarjeta, vinculada a una cuenta pasivo), `installmentPlans`, índice `sourceRef` en `transactions`.
+- Lógica pura en `src/core/cards.ts`: el resumen se identifica por el mes de cierre; cierre en hábil anterior, vencimiento en hábil siguiente; fechas reales por resumen editables.
+- Cuotas: cada cuota se registra como gasto cuando cierra su resumen (la 1 desde la fecha de compra). Idempotente por `sourceRef` = `plan:<id>:r<rev>:<n>`; editar el plan regenera con un rev nuevo. Cancelación anticipada = una línea por el importe pagado.
+- Disponible = límite − deuda − cuotas futuras (como lo calculan los bancos).
+- Flujos esperados (`FlowProvider` en el registro): la Agenda ya no depende de un módulo; reglas y tarjetas aportan sus flujos. Base del flujo de fondos (E4).
+- Pago de tarjeta = transferencia desde una cuenta a la tarjeta. Pago parcial: el resto queda como deuda del próximo resumen.
+- Limitación actual: tarjetas solo en pesos; los consumos en dólares de un resumen bimonetario se cargan por ahora en pesos.

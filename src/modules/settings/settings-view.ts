@@ -182,7 +182,7 @@ export class FpSettings extends LitElement {
             const extra = registry.nav().filter((n) => !n.mobile);
             return extra.length
               ? html`<section class="card span-12 more">
-                  <div class="card-head"><h2>Configuración de datos</h2></div>
+                  <div class="card-head"><h2>Más secciones</h2></div>
                   <div class="links">${extra.map((n) => html`<a class="btn" href="#${n.path}">${icon(n.icon, 17)} ${n.label}</a>`)}</div>
                 </section>`
               : null;

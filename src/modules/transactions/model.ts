@@ -11,7 +11,7 @@ export interface Transaction extends BaseRecord {
   merchant: string;
   notes: string;
   /** Origen: carga manual, importación, regla recurrente (E2), etc. */
-  source: 'manual' | 'import' | 'rule';
+  source: 'manual' | 'import' | 'rule' | 'installment';
   sourceRef: string | null;
 }
 

@@ -3,13 +3,12 @@ import { on } from '../../core/events';
 import { today, addDays, formatDate } from '../../core/dates';
 import { sharedStyles } from '../../ui/shared-styles';
 import { money } from '../../ui/format';
-import { agenda } from './service';
-import type { AgendaItem } from './model';
+import { collectFlows, type FlowItem } from '../../app/registry';
 
 /** Widget: próximos ingresos y vencimientos (30 días). */
 export class FpUpcomingWidget extends LitElement {
   static properties = { items: { state: true } };
-  declare items: AgendaItem[] | null;
+  declare items: FlowItem[] | null;
   private unsubs: Array<() => void> = [];
   constructor() {
     super();
@@ -27,23 +26,23 @@ export class FpUpcomingWidget extends LitElement {
   }
   private async load() {
     const t = today();
-    this.items = (await agenda(addDays(t, -62), addDays(t, 30))).filter((i) => i.status === 'pending' || i.status === 'overdue');
+    this.items = (await collectFlows(addDays(t, -62), addDays(t, 30))).filter((i) => i.status === 'pending' || i.status === 'overdue');
   }
 
   render() {
     const items = this.items;
     if (!items) return html`<div class="card"></div>`;
-    const inc = items.filter((i) => i.rule.type === 'income');
-    const exp = items.filter((i) => i.rule.type === 'expense');
-    const col = (title: string, list: AgendaItem[], income: boolean) => html`<div class="col">
+    const inc = items.filter((i) => i.direction === 'in');
+    const exp = items.filter((i) => i.direction === 'out');
+    const col = (title: string, list: FlowItem[], income: boolean) => html`<div class="col">
       <h3>${title}</h3>
       ${list.length === 0
         ? html`<p class="muted small">Nada previsto.</p>`
         : list.slice(0, 6).map(
             (i) => html`<a class="li ${i.status}" href="#/agenda">
-              <span class="date num">${formatDate(i.occ.date).slice(0, 5)}</span>
-              <span class="n">${i.rule.name}</span>
-              <span class="v">${i.occ.amount == null ? '—' : income ? money(i.occ.amount, 'ARS', { tone: 'income' }) : money(i.occ.amount)}</span>
+              <span class="date num">${formatDate(i.date).slice(0, 5)}</span>
+              <span class="n">${i.title}</span>
+              <span class="v">${i.amount == null ? '—' : income ? money(i.amount, i.currency, { tone: 'income' }) : money(i.amount, i.currency)}</span>
             </a>`,
           )}
       ${list.length > 6 ? html`<a class="muted small more" href="#/agenda">y ${list.length - 6} más…</a>` : null}

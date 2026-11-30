@@ -56,7 +56,7 @@ tests/        tests unitarios
 | E0 Base (estructura, diseño, base de datos, backup) | ✅ |
 | E1 Cuentas, categorías, cotizaciones, movimientos y transferencias | ✅ |
 | E2 Reglas recurrentes, agenda y feriados | ✅ |
-| E3 Tarjetas y cuotas | ⏳ |
+| E3 Tarjetas, cuotas, resúmenes y pagos | ✅ |
 | E4 Flujo de fondos | ⏳ |
 | E5 Dashboard | ⏳ |
 | E6 Presupuestos | ⏳ |
