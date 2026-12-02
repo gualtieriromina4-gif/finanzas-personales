@@ -17,7 +17,11 @@ import type { Card, CardNetwork } from './model';
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** La tarjeta de la app que corresponde al resumen (por últimos 4 dígitos o por banco y red). */
-export function matchCard(cards: CardWithAccount[], st: Pick<CardStatement, 'last4' | 'bank' | 'network'>): CardWithAccount | null {
+export function matchCard(cards: CardWithAccount[], st: Pick<CardStatement, 'last4' | 'bank' | 'network'> & { accountRef?: string | null }): CardWithAccount | null {
+  if (st.accountRef) {
+    const m = cards.find((c) => c.card.accountRef && c.card.accountRef.replace(/^0+/, '') === st.accountRef!.replace(/^0+/, ''));
+    if (m) return m;
+  }
   if (st.last4) {
     const m = cards.find((c) => c.card.last4 === st.last4);
     if (m) return m;
@@ -51,6 +55,11 @@ export interface ApplyInput {
   paid: boolean;
   installments: StatementInstallment[];
   file?: { blob: Blob; name: string } | null;
+  /**
+   * false: no carga la deuda como saldo inicial (la carga automática importa los movimientos del
+   * resumen y después iguala la deuda al cierre con la del banco).
+   */
+  setDebt?: boolean;
 }
 
 export interface ApplyResult {
@@ -75,9 +84,12 @@ export async function applyStatement(i: ApplyInput): Promise<ApplyResult> {
   if (st.nextClosing && st.nextDue) overrides[monthKey(st.nextClosing)] = { closing: st.nextClosing, due: st.nextDue };
 
   // Deuda a la fecha siguiente al cierre: así pertenece al resumen que vence en `due`.
-  const debt = i.paid ? 0 : Math.max(0, st.balance ?? 0);
+  const setDebt = i.setDebt !== false;
+  const debt = !setDebt || i.paid ? 0 : Math.max(0, st.balance ?? 0);
   const t = today();
-  const openingDate = i.paid || !st.closing ? t : addDays(st.closing, 1) > t ? t : addDays(st.closing, 1);
+  const openingDate = !setDebt
+    ? (st.prevClosing ? addDays(st.prevClosing, 1) : st.closing ?? t)
+    : i.paid || !st.closing ? t : addDays(st.closing, 1) > t ? t : addDays(st.closing, 1);
 
   let card: Card;
   let created = false;
@@ -89,16 +101,19 @@ export async function applyStatement(i: ApplyInput): Promise<ApplyResult> {
       paymentAccountId: i.paymentAccountId, openingDebt: debt, color: ACCOUNT_COLORS[1], notes: '',
     });
     await accountsRepo.update(card.accountId, { openingDate });
-    card = await cardsRepo.update(card.id, { statementOverrides: overrides });
+    card = await cardsRepo.update(card.id, { statementOverrides: overrides, accountRef: st.accountRef ?? undefined });
     created = true;
-    debtSet = true;
+    debtSet = setDebt;
   } else {
     const prev = (await cardsRepo.get(i.cardId))!;
     card = await cardsRepo.update(prev.id, {
       bank: i.bank || prev.bank, network: i.network, last4: i.last4 || prev.last4, limit: i.limit || prev.limit, closingDay, dueDay,
       paymentAccountId: i.paymentAccountId ?? prev.paymentAccountId, statementOverrides: { ...(prev.statementOverrides ?? {}), ...overrides },
+      accountRef: st.accountRef ?? prev.accountRef,
     });
-    if (!(await accountHasMovements(card.accountId))) {
+    if (!setDebt) {
+      // nada: la deuda la iguala la carga automática
+    } else if (!(await accountHasMovements(card.accountId))) {
       await accountsRepo.update(card.accountId, { openingBalance: debt, openingDate });
       debtSet = true;
     } else if (st.closing && st.balance != null) {
@@ -112,7 +127,7 @@ export async function applyStatement(i: ApplyInput): Promise<ApplyResult> {
   if ((st.balanceUsd ?? 0) > 0 || card.usdAccountId) {
     const usdId = await ensureUsdAccount(card);
     card = (await cardsRepo.get(card.id))!;
-    if (!(await accountHasMovements(usdId))) await accountsRepo.update(usdId, { openingBalance: i.paid ? 0 : Math.max(0, st.balanceUsd ?? 0), openingDate });
+    if (setDebt && !(await accountHasMovements(usdId))) await accountsRepo.update(usdId, { openingBalance: i.paid ? 0 : Math.max(0, st.balanceUsd ?? 0), openingDate });
   }
 
   // Compras en cuotas: las cuotas que faltan. La de este resumen ya está en la deuda.

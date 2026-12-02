@@ -70,3 +70,4 @@ tests/        tests unitarios
 | E14 Seguridad: PIN, backup cifrado y automático, primeros pasos | ✅ |
 | E15 Ordenar movimientos (recategorizar en lote, reglas por comercio) | ✅ |
 | E16 Combinar backups entre PC y celular | ✅ |
+| E17 Carga automática de resúmenes (PDF, Excel, fotos) e inicio simple | ✅ |

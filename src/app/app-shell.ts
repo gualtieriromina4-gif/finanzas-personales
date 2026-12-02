@@ -10,20 +10,29 @@ interface Toast {
   kind: NonNullable<AppEvents['toast']['kind']>;
 }
 
+/** Menú simple: lo de todos los días a la vista; el resto, en "Más secciones". */
+const MAIN = ['/', '/cargar', '/movimientos', '/flujo', '/asesor', '/simulador', '/tarjetas', '/cuentas'];
+const LABELS: Record<string, string> = { '/flujo': 'Proyección', '/asesor': 'Invertir', '/simulador': 'Simulador de inversión' };
+const MOBILE = ['/', '/cargar', '/movimientos', '/flujo', '/ajustes'];
+const MOBILE_LABELS: Record<string, string> = { '/cargar': 'Cargar', '/ajustes': 'Más' };
+
 export class FpApp extends LitElement {
   static properties = {
     path: { state: true },
     toasts: { state: true },
+    showMore: { state: true },
   };
 
   declare path: string;
   declare toasts: Toast[];
+  declare showMore: boolean;
   private toastSeq = 0;
 
   constructor() {
     super();
     this.path = currentPath();
     this.toasts = [];
+    this.showMore = false;
   }
 
   connectedCallback(): void {
@@ -54,8 +63,12 @@ export class FpApp extends LitElement {
 
   render() {
     const match = resolve(this.path);
-    const nav = registry.nav();
-    const mobileNav = nav.filter((n) => n.mobile).slice(0, 5);
+    const nav = registry.nav().map((n) => ({ ...n, label: LABELS[n.path] ?? n.label }));
+    const main = nav.filter((n) => MAIN.includes(n.path));
+    const rest = nav.filter((n) => !MAIN.includes(n.path) && n.path !== '/ajustes');
+    const settings = nav.find((n) => n.path === '/ajustes');
+    const more = this.showMore || rest.some((n) => this.isActive(n.path));
+    const mobileNav = MOBILE.map((p) => nav.find((n) => n.path === p)).filter((n): n is (typeof nav)[number] => !!n).map((n) => ({ ...n, label: MOBILE_LABELS[n.path] ?? n.label }));
     const title = match?.route.title ?? 'No encontrado';
     document.title = `${title} · Finanzas`;
 
@@ -70,9 +83,10 @@ export class FpApp extends LitElement {
         </div>
         <a class="search" href="#/buscar">${icon('search', 17)}<span>Buscar</span><kbd>Ctrl K</kbd></a>
         <nav>
-          ${nav.map(
-            (n) => html`<a href="#${n.path}" class=${this.isActive(n.path) ? 'active' : ''}>${icon(n.icon, 19)}<span>${n.label}</span></a>`,
-          )}
+          ${main.map((n) => html`<a href="#${n.path}" class=${this.isActive(n.path) ? 'active' : ''}>${icon(n.icon, 19)}<span>${n.label}</span></a>`)}
+          <button class="more" @click=${() => (this.showMore = !more)} aria-expanded=${more}>${icon(more ? 'chevronLeft' : 'chevronRight', 17)}<span>${more ? 'Menos' : 'Más secciones'}</span></button>
+          ${more ? rest.map((n) => html`<a href="#${n.path}" class=${this.isActive(n.path) ? 'active sub' : 'sub'}>${icon(n.icon, 17)}<span>${n.label}</span></a>`) : null}
+          ${settings ? html`<a href="#${settings.path}" class=${this.isActive(settings.path) ? 'active' : ''}>${icon(settings.icon, 19)}<span>${settings.label}</span></a>` : null}
         </nav>
         <div class="sidebar-foot">v${__APP_VERSION__} · datos locales</div>
       </aside>
@@ -141,6 +155,9 @@ export class FpApp extends LitElement {
     }
     nav a:hover { background: var(--surface-2); color: var(--text); }
     nav a.active { background: var(--c-primary-soft); color: var(--c-primary); }
+    nav a.sub { font-size: 13.5px; padding: 7px 12px 7px 22px; }
+    .more { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 12px; border: 0; background: none; border-radius: 9px; color: var(--text-3); font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; margin: 4px 0 2px; }
+    .more:hover { background: var(--surface-2); color: var(--text-2); }
     .sidebar-foot { margin-top: auto; padding: 10px 12px; font-size: 12px; color: var(--text-3); }
 
     .topbar, .bottomnav { display: none; }

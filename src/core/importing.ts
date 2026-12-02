@@ -299,9 +299,11 @@ export function extractRows(table: Table, m: ColumnMapping): { rows: ParsedRow[]
 /** "C.02/06", "CUOTA 2/6", "02 DE 06" → { n: 2, of: 6 } (solo planes de 2 o más cuotas). */
 export function installmentOf(desc: string): { n: number; of: number } | null {
   const d = normalizeDesc(desc.replace(/(\d)\s*\/\s*(\d)/g, '$1 DE $2'));
-  const m = d.match(/\b(?:C|CUOTA|CTA|CUO)?\s*0?(\d{1,2}) DE 0?(\d{1,2})\b/);
+  const m = d.match(/\b(C|CUOTA|CTA|CUO)?\s*0?(\d{1,2}) DE 0?(\d{1,2})\b/);
   if (!m) return null;
-  const n = +m[1], of = +m[2];
+  const n = +m[2], of = +m[3];
+  // Sin "C." / "CUOTA", más de 24 suele ser mes/año ("MELI 11/26"), no cuotas.
+  if (!m[1] && of > 24) return null;
   return of >= 2 && n >= 1 && n <= of && of <= 48 ? { n, of } : null;
 }
 
@@ -331,7 +333,10 @@ export function closingBalance(rows: ParsedRow[]): { date: ISODate; balance: Cen
   if (!withB.length) return null;
   const max = withB.reduce((a, r) => (r.date > a ? r.date : a), withB[0].date);
   const same = withB.filter((r) => r.date === max);
-  // Si el archivo va de más nuevo a más viejo, el primero del día es el último movimiento.
+  // El último movimiento del día es el que no fue "saldo anterior" de ningún otro (saldo − importe).
+  const last = same.filter((x) => !same.some((y) => y !== x && Math.abs(y.balance! - y.amount - x.balance!) <= 1));
+  if (last.length === 1) return { date: last[0].date, balance: last[0].balance! };
+  // Si no se puede saber así: si el archivo va de más nuevo a más viejo, el primero del día es el último.
   const desc = withB.length > 1 && withB[0].date > withB[withB.length - 1].date;
   const r = desc ? same[0] : same[same.length - 1];
   return { date: r.date, balance: r.balance! };
@@ -341,7 +346,8 @@ export function closingBalance(rows: ParsedRow[]): { date: ISODate; balance: Cen
 
 /** Palabras clave → nombre de categoría (de las sugeridas). Datos: se amplían sin tocar lógica. */
 export const KEYWORD_CATEGORIES: Array<{ re: RegExp; expense?: string; income?: string }> = [
-  { re: /\b(HABERES|SUELDO|ACRED.*HAB|REMUNERACION|NOMINA)\b/, income: 'Mi sueldo' },
+  { re: /\b(REMUNERACION DE SALDO|REMUNERACION SALDO|INTERESES PAGADOS|RENDIMIENTOS?)\b/, income: 'Intereses' },
+  { re: /\b(HABERES|SUELDOS?|ACRED.*HAB|REMUNERACION|NOMINA)\b/, income: 'Mi sueldo' },
   { re: /\bAGUINALDO|\bSAC\b/, income: 'Aguinaldo' },
   { re: /\b(CARREFOUR|COTO|VEA|DIA|JUMBO|DISCO|CHANGOMAS|ATOMO|SUPERMERCADO|SUPER|MAXICONSUMO|VITAL|MAKRO|HIPERMERCADO|AUTOSERVICIO)\b/, expense: 'Supermercado' },
   { re: /\b(PEDIDOSYA|PEDIDOS YA|RAPPI|MCDONALDS|BURGER)\b/, expense: 'Delivery' },

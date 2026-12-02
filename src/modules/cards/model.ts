@@ -17,6 +17,8 @@ export interface Card extends BaseRecord {
   paymentAccountId: string | null;
   /** Cuenta (pasivo en USD) con los consumos en dólares del resumen bimoneda. */
   usdAccountId?: string | null;
+  /** Número de cuenta de la tarjeta en el banco (figura en el resumen). */
+  accountRef?: string;
   /** Fechas reales publicadas por el banco, por resumen (mes de cierre). */
   statementOverrides: Record<MonthKey, { closing?: ISODate; due?: ISODate }>;
   notes: string;

@@ -8,6 +8,9 @@ import { icon } from '../../ui/icons';
 
 const ALERT_ICON: Record<AppAlert['level'], string> = { danger: 'alert', warning: 'clock', info: 'info', success: 'check' };
 
+/** Widgets que no se muestran en el inicio simple (se pueden sumar con Personalizar). */
+const DEFAULT_HIDDEN = ['balances', 'networth', 'health', 'budgets', 'goals', 'data-status', 'roadmap', 'onboarding'];
+
 export class FpDashboard extends LitElement {
   static properties = { alerts: { state: true }, allAlerts: { state: true }, editing: { state: true } };
   declare alerts: AppAlert[] | null;
@@ -24,7 +27,11 @@ export class FpDashboard extends LitElement {
 
   /** Widgets en el orden elegido (los nuevos van en su lugar por defecto). */
   private layout(): { visible: DashboardWidget[]; hidden: DashboardWidget[] } {
-    const { order, hidden } = getSettings().dashboardLayout;
+    const saved = getSettings().dashboardLayout;
+    // Inicio simple por defecto: cargar, disponible y proyección, gastos del mes, tarjetas, vencimientos e inversión.
+    const custom = saved.order.length > 0 || saved.hidden.length > 0;
+    const order = saved.order;
+    const hidden = custom ? saved.hidden : DEFAULT_HIDDEN;
     const all = registry.widgets();
     const pos = (w: DashboardWidget) => {
       const i = order.indexOf(w.id);
@@ -47,12 +54,12 @@ export class FpDashboard extends LitElement {
     const j = i + dir;
     if (i < 0 || j < 0 || j >= visible.length) return;
     [visible[i], visible[j]] = [visible[j], visible[i]];
-    await this.saveLayout(visible, getSettings().dashboardLayout.hidden);
+    await this.saveLayout(visible, this.layout().hidden.map((w) => w.id));
   }
 
   private async setHidden(id: string, hide: boolean) {
     const { visible } = this.layout();
-    const hidden = new Set(getSettings().dashboardLayout.hidden);
+    const hidden = new Set(this.layout().hidden.map((w) => w.id));
     hide ? hidden.add(id) : hidden.delete(id);
     await this.saveLayout(visible, [...hidden]);
   }

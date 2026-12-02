@@ -22,14 +22,14 @@ const ITEMS: TextItem[] = [
   t('FECHA', 40, 360), t('REFERENCIA', 100, 360), t('CUOTA', 300, 360), t('COMPROBANTE', 340, 360), t('PESOS', 470, 360, 30), t('DÓLARES', 540, 360, 38),
   t('08-11-26', 40, 340), t('K MERPAGO*SABORETTO', 100, 340), t('549359', 340, 340), t('68.900,00', 450, 340, 50),
   t('15-09-26', 40, 325), t('FRAVEGA', 100, 325), t('03/06', 300, 325), t('112233', 340, 325), t('25.000,00', 450, 325, 50),
-  t('TARJETA 3132 Total Consumos de TITULAR', 60, 300, 200), t('93.900,00', 450, 300, 50),
+  t('TARJETA 4321 Total Consumos de TITULAR', 60, 300, 200), t('93.900,00', 450, 300, 50),
   t('TOTAL A PAGAR', 60, 280), t('93.900,00', 450, 280, 50), t('0,00', 560, 280, 20),
 ];
 
 describe('resumen de tarjeta (lectura)', () => {
   it('lee banco, red, últimos 4, límite, pago mínimo, fechas, saldo y cuotas', () => {
     const st = parseCardStatement(ITEMS);
-    expect([st.bank, st.network, st.last4, st.limit, st.minimumPayment]).toEqual(['Galicia', 'Visa', '3132', 9_000_000_00, 14_230_00]);
+    expect([st.bank, st.network, st.last4, st.limit, st.minimumPayment]).toEqual(['Galicia', 'Visa', '4321', 9_000_000_00, 14_230_00]);
     expect([st.closing, st.due, st.nextClosing, st.nextDue]).toEqual(['2026-11-26', '2026-12-04', '2026-12-30', '2027-01-08']);
     expect([st.balance, st.balanceUsd]).toEqual([93_900_00, 0]);
     expect(st.installments).toEqual([{ date: '2026-09-15', description: 'FRAVEGA', amount: 25_000_00, n: 3, of: 6, currency: 'ARS' }]);
@@ -51,7 +51,7 @@ beforeEach(async () => {
 describe('crear y actualizar la tarjeta desde el resumen', () => {
   it('crea la tarjeta con deuda, fechas reales y las cuotas que faltan, sin duplicar la de este resumen', async () => {
     const st = parseCardStatement(ITEMS);
-    const r = await applyStatement({ st, cardId: null, name: 'Visa Galicia', bank: 'Galicia', network: 'Visa', last4: '3132', limit: 9_000_000_00, paymentAccountId: galicia, paid: false, installments: st.installments });
+    const r = await applyStatement({ st, cardId: null, name: 'Visa Galicia', bank: 'Galicia', network: 'Visa', last4: '4321', limit: 9_000_000_00, paymentAccountId: galicia, paid: false, installments: st.installments });
     expect(r.created).toBe(true);
     expect(r.plans).toBe(1);
     const [cw] = await listCards();
@@ -67,7 +67,7 @@ describe('crear y actualizar la tarjeta desde el resumen', () => {
     expect(o.lastClosed.period).toBe('2026-11');
     // Volver a cargar el mismo resumen actualiza y no duplica la compra en cuotas
     expect(matchCard(await listCards(), st)?.card.id).toBe(cw.card.id);
-    const r2 = await applyStatement({ st, cardId: cw.card.id, name: '', bank: 'Galicia', network: 'Visa', last4: '3132', limit: 9_000_000_00, paymentAccountId: galicia, paid: true, installments: st.installments });
+    const r2 = await applyStatement({ st, cardId: cw.card.id, name: '', bank: 'Galicia', network: 'Visa', last4: '4321', limit: 9_000_000_00, paymentAccountId: galicia, paid: true, installments: st.installments });
     expect(r2.plans).toBe(0);
     expect((await plansRepo.list())).toHaveLength(1);
   });

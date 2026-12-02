@@ -34,6 +34,8 @@ export interface Account extends BaseRecord {
   archived: boolean;
   notes: string;
   instrument?: AccountInstrument | null;
+  /** Números de cuenta / CBU vistos en extractos (para reconocerla al cargar archivos). */
+  refs?: string[];
 }
 
 export const SUBTYPES: Record<AccountSubtype, { label: string; kind: AccountKind }> = {

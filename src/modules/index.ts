@@ -6,6 +6,7 @@
  */
 import type { AppModule } from '../app/registry';
 import { dashboardModule } from './dashboard';
+import { inboxModule } from './inbox';
 import { accountsModule } from './accounts';
 import { transactionsModule } from './transactions';
 import { categoriesModule } from './categories';
@@ -30,4 +31,4 @@ import { securityModule } from './security';
 import { organizeModule } from './organize';
 import { settingsModule } from './settings';
 
-export const MODULES: AppModule[] = [dashboardModule, cashflowModule, reportsModule, transactionsModule, organizeModule, importerModule, budgetsModule, rulesModule, accountsModule, cardsModule, networthModule, goalsModule, healthModule, advisorModule, simulatorModule, marketModule, loansModule, categoriesModule, fxModule, holidaysModule, documentsModule, searchModule, securityModule, settingsModule];
+export const MODULES: AppModule[] = [dashboardModule, inboxModule, cashflowModule, reportsModule, transactionsModule, organizeModule, importerModule, budgetsModule, rulesModule, accountsModule, cardsModule, networthModule, goalsModule, healthModule, advisorModule, simulatorModule, marketModule, loansModule, categoriesModule, fxModule, holidaysModule, documentsModule, searchModule, securityModule, settingsModule];

@@ -85,8 +85,8 @@ export async function imageItems(file: Blob, onProgress?: (pct: number) => void)
     logger: (m) => m.status === 'recognizing text' && onProgress?.(Math.round(m.progress * 100)),
   });
   try {
-    await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO, preserve_interword_spaces: '1' });
-    const { data } = await worker.recognize(file, {}, { blocks: true });
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO, preserve_interword_spaces: '1', user_defined_dpi: '300' });
+    const { data } = await worker.recognize(await prepareImage(file), {}, { blocks: true });
     const items: TextItem[] = [];
     let row = 0;
     for (const b of data.blocks ?? [])
@@ -94,7 +94,7 @@ export async function imageItems(file: Blob, onProgress?: (pct: number) => void)
         for (const l of p.lines) {
           row++;
           for (const w of l.words) {
-            if (!w.text.trim() || w.confidence < 5) continue;
+            if (!w.text.trim()) continue;
             // y sintética por renglón: groupLines agrupa exacto lo que Tesseract ya agrupó.
             items.push({ str: w.text, x: w.bbox.x0, y: -row * 10, w: w.bbox.x1 - w.bbox.x0, page: 1 });
           }
@@ -103,6 +103,45 @@ export async function imageItems(file: Blob, onProgress?: (pct: number) => void)
     return items;
   } finally {
     await worker.terminate();
+  }
+}
+
+/**
+ * Mejora la imagen antes de leerla: la agranda (capturas chicas), la pasa a grises y estira el
+ * contraste (fondos de color, papel). Mejora mucho la lectura de importes y fechas.
+ */
+async function prepareImage(file: Blob): Promise<HTMLCanvasElement | Blob> {
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(3, Math.max(1, 2400 / bmp.width));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * scale);
+    c.height = Math.round(bmp.height * scale);
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(bmp, 0, 0, c.width, c.height);
+    const img = g.getImageData(0, 0, c.width, c.height);
+    const px = img.data;
+    const hist = new Uint32Array(256);
+    for (let i = 0; i < px.length; i += 4) {
+      const y = Math.round(0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]);
+      px[i] = y;
+      hist[y]++;
+    }
+    const total = px.length / 4;
+    let lo = 0, hi = 255, acc = 0;
+    for (; lo < 255 && (acc += hist[lo]) < total * 0.02; lo++);
+    acc = 0;
+    for (; hi > 0 && (acc += hist[hi]) < total * 0.02; hi--);
+    const span = Math.max(1, hi - lo);
+    for (let i = 0; i < px.length; i += 4) {
+      const v = Math.max(0, Math.min(255, ((px[i] - lo) * 255) / span));
+      px[i] = px[i + 1] = px[i + 2] = v;
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+  } catch {
+    return file;
   }
 }
 

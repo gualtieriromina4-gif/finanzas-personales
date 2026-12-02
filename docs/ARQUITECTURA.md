@@ -1,6 +1,6 @@
 # Arquitectura — App de Finanzas Personales
 
-Estado: **aprobada** (29/11/2026). E0–E15 aprobadas (con E13 se completó el plan original); E16 construida, pendiente de aprobación. Etapas extra: E14 Seguridad y puesta a punto, E15 Ordenar movimientos, E16 Combinar backups. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
+Estado: **aprobada** (29/11/2026). E0–E16 aprobadas (con E13 se completó el plan original); E17 construida, pendiente de aprobación. Etapas extra: E14 Seguridad y puesta a punto, E15 Ordenar movimientos, E16 Combinar backups, E17 Carga automática. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
 
 ---
 
@@ -150,6 +150,7 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 | E14 Seguridad y puesta a punto | PIN, backup cifrado y automático, primeros pasos (extra) |
 | E15 Ordenar movimientos | Recategorizar en lote, reglas automáticas por comercio (extra) |
 | E16 Combinar backups | Pasar datos entre PC y celular sin perder lo de ninguno (extra) |
+| E17 Carga automática | Todos los resúmenes de una vez, sin pasos manuales; inicio y menú simples (extra) |
 
 ## 11. Decisiones tomadas
 
@@ -178,7 +179,8 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 | E13 Informes y salud financiera | Aprobada y publicada |
 | E14 Seguridad y puesta a punto | Aprobada y publicada |
 | E15 Ordenar movimientos | Aprobada y publicada |
-| E16 Combinar backups | Construida (161 tests OK), pendiente de aprobación |
+| E16 Combinar backups | Aprobada y publicada |
+| E17 Carga automática e inicio simple | Construida (174 tests OK), pendiente de aprobación |
 
 App publicada: https://gualtieriromina4-gif.github.io/finanzas-personales/
 Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
@@ -333,3 +335,15 @@ Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
 - Tarjetas → **Cargar desde el resumen** (`/tarjetas/resumen`): `src/core/cardstatement.ts` lee del PDF banco, red, últimos 4, límite de compra, pago mínimo, cierre y vencimiento actual y próximo, saldo a pagar (pesos y dólares) y compras en cuotas ("03/06", "C.03/06"). `modules/cards/statement.ts` crea o actualiza la tarjeta (la reconoce por últimos 4 o banco + red): días y fechas reales, deuda con fecha del día siguiente al cierre (o cero si ya está pagado), cuenta en dólares si hace falta, planes de cuotas con `alreadyIn` (las cuotas ya incluidas en la deuda no se registran) y el PDF en Documentos. Si la tarjeta ya tiene movimientos, no toca la deuda y avisa la diferencia con el banco.
 - Importar acepta **fotos y capturas** (PNG, JPG, HEIC si el navegador la abre): Tesseract.js en español corre en el dispositivo; el lector (≈6 MB, servido desde `ocr/` de la app, sin CDN, copiado de node_modules en `prebuild`) se descarga la primera vez y queda en caché. Cada renglón reconocido entra a la misma lectura que el PDF. Para capturas de apps se entienden fechas como título ("Hoy", "Ayer", "28 de noviembre"), signo y "$" sueltos e importes sin centavos.
 - **Igualar el saldo al del banco**: el saldo del extracto (columna Saldo o "Saldo final / disponible", también de una captura que solo muestra el saldo) se compara con el de la app en esa fecha después de importar; con un toque se corrige el saldo inicial por la diferencia (`matchBankBalance`). Si la fecha es anterior al saldo inicial y la cuenta no tiene movimientos, pasa a ser el saldo inicial a esa fecha.
+
+### Notas de implementación E17 — Carga automática (02/12/2026)
+Pedido de Romi: "solo quiero descargar los resúmenes, gestionar los gastos y ver la proyección"; la app pedía demasiados pasos.
+- **Cargar resúmenes** (`/cargar` y tarjeta en el Inicio): se eligen todos los archivos del mes juntos (PDF, Excel/CSV, fotos). Sin elegir cuenta, columnas ni revisar filas. `src/modules/inbox/service.ts`.
+- `src/core/bankstatement.ts` decide qué es cada archivo (resumen de tarjeta si tiene cierre + pago mínimo + saldo; si no, extracto de cuenta), el banco (nombre, CUIT del banco, billeteras), número de cuenta, CBU, CUIL del titular, movimientos y saldo final (también al fin del período si es posterior al último movimiento). Planillas: "Concepto" + "Detalle" juntos; banco y cuenta desde el nombre del archivo.
+- Resúmenes de tarjeta: además del formato Galicia (renglón de 6 fechas), datos con rótulo (Supervielle, Nación: "FECHA CIERRE ACTUAL", "PROXIMO VTO.", "LIMITE DE COMPRAS", "DEBITAREMOS DE SU C.A. …"), titular, número de cuenta de la tarjeta. Solo se toman como movimientos los renglones después del encabezado de movimientos. "MELI 11/26" no son cuotas (sin prefijo, más de 24 = mes/año).
+- Extractos: la descripción sigue en los renglones de abajo (hasta 4), así se ve "CUENTA PROPIA", el CUIL y el CBU.
+- Por archivo: reconoce la cuenta o tarjeta (número de cuenta/CBU guardado en `refs` / `accountRef`, si no banco + red) o la crea ("Visa Nación (Adrian)" si el titular es otra persona); importa lo nuevo sin duplicar (lo anterior al saldo inicial también: el saldo inicial se corre, incluida la otra cuenta en las transferencias); arma transferencias (pago de tarjeta → la tarjeta por número o banco + red; "SU PAGO" en el resumen ← cuenta de pago; plazo fijo → cuenta "Plazo fijo <banco>"; a cuentas propias por CUIL/nombre y el banco del CBU); y deja saldo o deuda igual a la del banco en la fecha del extracto/cierre. En tarjetas, las cuotas van al mes del resumen y se cargan las que faltan.
+- Previstos vencidos (recurrentes) anteriores a los saldos del banco se omiten solos. Todo se puede **deshacer junto**.
+- Fotos: antes de leerlas se agrandan (≈2400 px de ancho), se pasan a grises y se estira el contraste; mejora mucho importes y fechas. El signo "=" leído en lugar de "−" se corrige.
+- **Inicio simple** por defecto: cargar, disponible y proyección, gastos del mes, tarjetas, próximos vencimientos y asesor (el resto se suma con Personalizar). **Menú corto**: Inicio, Cargar resúmenes, Proyección, Movimientos, Cuentas, Invertir, Simulador, Tarjetas; el resto en "Más secciones". En el celular: Inicio, Cargar, Movimientos, Proyección, Más.
+- Probado con resúmenes reales de Galicia (Visa y caja de ahorro), Supervielle (Visa, Mastercard y planilla de movimientos) y una captura de Visa Nación: deudas, vencimientos, cuotas y saldos iguales a los del banco. Los archivos reales no se guardan en el repositorio.

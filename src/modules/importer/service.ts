@@ -192,15 +192,21 @@ export async function commitImport(account: Account, fileName: string, rows: Rev
   if (!chosen.length) throw new Error('No hay movimientos para importar.');
   const dates = chosen.map((r) => r.date).sort();
   const adjusts: OpeningAdjust[] = [];
-  for (const accId of new Set(chosen.map((r) => r.accountId))) {
+  // Efecto de cada fila en cada cuenta (en las transferencias, también la otra cuenta).
+  const effects: Array<{ accountId: string; date: ISODate; amount: Cents }> = [];
+  for (const r of chosen) {
+    effects.push({ accountId: r.accountId, date: r.date, amount: r.amount });
+    if (r.type === 'transfer' && r.toAccountId) effects.push({ accountId: r.toAccountId, date: r.date, amount: -r.amount });
+  }
+  for (const accId of new Set(effects.map((e) => e.accountId))) {
     const acc = accId === account.id ? account : await accountsRepo.get(accId);
     if (!acc) continue;
-    const old = chosen.filter((r) => r.accountId === accId && r.date < acc.openingDate);
+    const old = effects.filter((e) => e.accountId === accId && e.date < acc.openingDate);
     if (!old.length) continue;
     // Movimientos anteriores al saldo inicial: se corre el saldo inicial para que el saldo de hoy no cambie.
-    const delta = displaySign(acc.kind) * old.reduce((a, r) => a + r.amount, 0);
+    const delta = displaySign(acc.kind) * old.reduce((a, e) => a + e.amount, 0);
     adjusts.push({ accountId: acc.id, prevBalance: acc.openingBalance, prevDate: acc.openingDate });
-    await accountsRepo.update(acc.id, { openingBalance: acc.openingBalance - delta, openingDate: old.map((r) => r.date).sort()[0] });
+    await accountsRepo.update(acc.id, { openingBalance: acc.openingBalance - delta, openingDate: old.map((e) => e.date).sort()[0] });
   }
   const batch = await batchesRepo.create({ accountId: account.id, fileName, importedAt: new Date().toISOString(), count: chosen.length, from: dates[0], to: dates[dates.length - 1], undone: false, openingAdjust: adjusts.length ? adjusts : null });
   const inputs: TxFormData[] = chosen.map((r) => {

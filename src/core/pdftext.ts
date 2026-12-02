@@ -70,13 +70,15 @@ const HEAD: Array<[Col, RegExp]> = [
   ['balance', /^SALDO$/i],
 ];
 
-function findHeader(lines: Line[]): Map<Col, number> | null {
+function findHeader(lines: Line[]): { cols: Map<Col, number>; line: Line } | null {
   for (const l of lines) {
     const n = normalizeDesc(l.text);
     if (!/\bFECHA\b/.test(n)) continue;
     const cols = new Map<Col, number>();
+    // El encabezado de movimientos tiene una columna de descripción (no confundir con "FECHA VTO / SALDO $ / PAGO MIN.")
+    if (!/\b(DETALLE|DESCRIPCION|CONCEPTO|REFERENCIA|COMPROBANTE|MOVIMIENTO|MOVIMIENTOS|TRANSACCION)\b/.test(n)) continue;
     for (const t of l.toks) for (const [c, re] of HEAD) if (re.test(t.s.replace(/[.:]$/, '')) && !cols.has(c)) cols.set(c, t.x1);
-    if (cols.size) return cols;
+    if (cols.size) return { cols, line: l };
   }
   return null;
 }
@@ -141,7 +143,8 @@ function trailingAmounts(rest: Tok[]): Tok[] {
   const isSign = (t?: Tok) => !!t && /^([-−–+]|[-−–+]?\$)$/.test(t.s);
   while (rest.length) {
     const last = rest[rest.length - 1];
-    const m = last.s.match(/^([-−–+]?)(\$?)([-−–]?)(.+)$/)!;
+    // "=417.631,66": en fotos el signo menos a veces se lee como "=" o "~"
+    const m = last.s.replace(/^[=~](?=\$?\d)/, '-').match(/^([-−–+]?)(\$?)([-−–]?)(.+)$/)!;
     const body = m[4];
     let neg = /[-−–]/.test(m[1] + m[3]);
     let dollar = !!m[2];
@@ -164,15 +167,22 @@ function trailingAmounts(rest: Tok[]): Tok[] {
 export function pdfLinesToTable(items: TextItem[], opts: { today?: string } = {}): { table: Table; lines: number; totals: StatementTotals | null } {
   const refDate = opts.today ?? today();
   const lines = groupLines(items);
-  const head = findHeader(lines);
+  const found = findHeader(lines);
+  const head = found?.cols ?? null;
+  const headIdx = found ? lines.indexOf(found.line) : -1;
   const cols: Col[] = head ? [...head.keys()] : ['pesos', 'balance'];
+  // Extractos bancarios (débito/crédito/saldo): la descripción sigue en los renglones de abajo.
+  const bankLike = !!head && (head.has('debit') || head.has('credit') || head.has('balance'));
+  let lastRow: unknown[] | null = null;
+  let lastY = 0;
+  let extraLines = 0;
   const rows: Table = [];
   let totals: StatementTotals | null = null;
   let dates: StatementTotals['dates'] = null;
   let pendingTotal = false;
   let current: string | null = null; // fecha de encabezado (capturas: "Hoy", "28 de noviembre")
   const headed: Table = [];
-  for (const l of lines) {
+  for (const [li, l] of lines.entries()) {
     // Renglón con solo fechas (encabezado del resumen de tarjeta). Galicia/Visa/Master:
     // cierre anterior, vto. anterior, cierre actual, vto. actual, próximo cierre, próximo vto.
     if (!dates && l.toks.length >= 4 && l.toks.length <= 6 && l.toks.every((t) => DATE_RE.test(t.s))) {
@@ -208,6 +218,14 @@ export function pdfLinesToTable(items: TextItem[], opts: { today?: string } = {}
         }
         continue;
       }
+      // Continuación de la descripción del movimiento anterior (extractos bancarios)
+      if (bankLike && lastRow && l.page === (lastRow as unknown as { page?: number }).page && Math.abs(lastY - l.y) <= 13 && extraLines < 4 && !trailingAmounts([...l.toks]).length) {
+        lastRow[2] = `${lastRow[2]} ${l.text}`.trim();
+        lastY = l.y;
+        extraLines++;
+        continue;
+      }
+      lastRow = null;
       // Movimiento sin fecha propia debajo de una fecha de encabezado (capturas de apps)
       if (current) {
         const rest = [...l.toks];
@@ -217,6 +235,7 @@ export function pdfLinesToTable(items: TextItem[], opts: { today?: string } = {}
       }
       continue;
     }
+    if (headIdx >= 0 && li < headIdx) continue; // antes del encabezado de movimientos: datos del resumen
     const rest = l.toks.slice(d.used);
     // Importes al final del renglón
     const amounts = trailingAmounts(rest);
@@ -244,7 +263,11 @@ export function pdfLinesToTable(items: TextItem[], opts: { today?: string } = {}
       cells.set('pesos', amounts[0].s);
       if (amounts.length > 1) cells.set('balance', amounts[amounts.length - 1].s);
     }
-    rows.push([d.date, ref || null, desc, ...cols.map((c) => cells.get(c) ?? null)]);
+    const row = [d.date, ref || null, desc, ...cols.map((c) => cells.get(c) ?? null)];
+    rows.push(row);
+    lastRow = Object.assign(row, { page: l.page }) as unknown[];
+    lastY = l.y;
+    extraLines = 0;
   }
   const label: Record<Col, string> = { pesos: 'Importe', usd: 'Importe USD', debit: 'Débito', credit: 'Crédito', balance: 'Saldo' };
   if (dates) totals = { pesos: totals?.pesos ?? null, usd: totals?.usd ?? null, dates };

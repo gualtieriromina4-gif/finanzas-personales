@@ -48,6 +48,8 @@ export interface Settings {
   customStrategies: Strategy[];
   /** Inicio: orden propio y widgets ocultos. */
   dashboardLayout: { order: string[]; hidden: string[] };
+  /** CUIT/CUIL propios (aprendidos de los extractos) para reconocer transferencias entre tus cuentas. */
+  ownTaxIds: string[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -72,6 +74,7 @@ export const DEFAULT_SETTINGS: Settings = {
   referenceBank: '',
   customStrategies: [],
   dashboardLayout: { order: [], hidden: [] },
+  ownTaxIds: [],
 };
 
 interface SettingRow {

@@ -23,5 +23,6 @@ export const ROADMAP: Stage[] = [
   { id: 'E13', name: 'Informes y salud', detail: 'Gráficos, comparaciones, pesos de hoy, Excel y PDF', status: 'done' },
   { id: 'E14', name: 'Seguridad y puesta a punto', detail: 'PIN, backup cifrado y automático, primeros pasos', status: 'done' },
   { id: 'E15', name: 'Ordenar movimientos', detail: 'Recategorizar en lote y reglas automáticas por comercio', status: 'done' },
-  { id: 'E16', name: 'Combinar backups', detail: 'Pasar datos entre la PC y el celular sin perder lo de ninguno', status: 'current' },
+  { id: 'E16', name: 'Combinar backups', detail: 'Pasar datos entre la PC y el celular sin perder lo de ninguno', status: 'done' },
+  { id: 'E17', name: 'Carga automática', detail: 'Todos los resúmenes de una vez, sin pasos manuales; inicio simple', status: 'current' },
 ];
