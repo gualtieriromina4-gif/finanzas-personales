@@ -95,6 +95,8 @@ export interface StatementTotals {
   /** Saldo del resumen informado por el banco ("SALDO ACTUAL", "TOTAL A PAGAR"), como texto. */
   pesos: string | null;
   usd: string | null;
+  /** Fechas del resumen (texto tal como figuran): cierre y vencimiento actuales y próximos. */
+  dates?: { closing: string; due: string; nextClosing?: string; nextDue?: string } | null;
 }
 
 export function pdfLinesToTable(items: TextItem[]): { table: Table; lines: number; totals: StatementTotals | null } {
@@ -103,7 +105,15 @@ export function pdfLinesToTable(items: TextItem[]): { table: Table; lines: numbe
   const cols: Col[] = head ? [...head.keys()] : ['pesos', 'balance'];
   const rows: Table = [];
   let totals: StatementTotals | null = null;
+  let dates: StatementTotals['dates'] = null;
   for (const l of lines) {
+    // Renglón con solo fechas (encabezado del resumen de tarjeta). Galicia/Visa/Master:
+    // cierre anterior, vto. anterior, cierre actual, vto. actual, próximo cierre, próximo vto.
+    if (!dates && l.toks.length >= 4 && l.toks.length <= 6 && l.toks.every((t) => DATE_RE.test(t.s))) {
+      const t = l.toks.map((x) => x.s);
+      dates = t.length === 6 ? { closing: t[2], due: t[3], nextClosing: t[4], nextDue: t[5] } : { closing: t[0], due: t[1], nextClosing: t[2], nextDue: t[3] };
+      continue;
+    }
     const d = dateAt(l);
     if (!d) {
       if (!totals && /\b(SALDO ACTUAL|TOTAL A PAGAR|SALDO A PAGAR|SALDO DEL RESUMEN)\b/.test(normalizeDesc(l.text))) {
@@ -123,7 +133,9 @@ export function pdfLinesToTable(items: TextItem[]): { table: Table; lines: numbe
     while (rest.length && AMOUNT_RE.test(rest[rest.length - 1].s)) amounts.unshift(rest.pop()!);
     if (!amounts.length) continue;
     // Número de comprobante al principio: va a su propia columna
-    const ref = rest.length > 1 && /^\d{4,}$/.test(rest[0].s) ? rest.shift()!.s : '';
+    let ref = rest.length > 1 && /^\d{4,}$/.test(rest[0].s) ? rest.shift()!.s : '';
+    // …o al final, antes de los importes (resúmenes de tarjeta: "COMPROBANTE" a la derecha de la descripción)
+    if (!ref && rest.length > 1 && /^\d{5,}\*?$/.test(rest[rest.length - 1].s)) ref = rest.pop()!.s.replace('*', '');
     const desc = rest.map((t) => t.s).join(' ');
     const cells = new Map<Col, string>();
     if (head) {
@@ -146,5 +158,6 @@ export function pdfLinesToTable(items: TextItem[]): { table: Table; lines: numbe
     rows.push([d.date, ref || null, desc, ...cols.map((c) => cells.get(c) ?? null)]);
   }
   const label: Record<Col, string> = { pesos: 'Importe', usd: 'Importe USD', debit: 'Débito', credit: 'Crédito', balance: 'Saldo' };
+  if (dates) totals = { pesos: totals?.pesos ?? null, usd: totals?.usd ?? null, dates };
   return { table: [['Fecha', 'Comprobante', 'Descripción', ...cols.map((c) => label[c])], ...rows], lines: lines.length, totals };
 }

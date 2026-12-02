@@ -85,6 +85,7 @@ async function computeCashflow(extra: ProjFlow[]): Promise<CashflowResult> {
   const opening = liquidARS.reduce((sum, a) => sum + (balances.get(a.id) ?? 0), 0);
   const usdLiquid = accounts.filter((a) => a.kind === 'liquid' && a.currency === 'USD').reduce((sum, a) => sum + (balances.get(a.id) ?? 0), 0);
   const kindById = new Map(accounts.map((a) => [a.id, a.kind]));
+  const openingById = new Map(accounts.map((a) => [a.id, a.openingDate]));
 
   const warnings: string[] = [];
   const flows: ProjFlow[] = [];
@@ -94,6 +95,8 @@ async function computeCashflow(extra: ProjFlow[]): Promise<CashflowResult> {
     const k = f.accountId ? kindById.get(f.accountId) : null;
     // Flujos de cuentas de inversión o bienes no son liquidez.
     if (k === 'investment' || k === 'asset') continue;
+    // Un vencido anterior al saldo inicial de su cuenta ya está incluido en ese saldo (o no ocurrió).
+    if (f.status === 'overdue' && f.accountId && f.date < (openingById.get(f.accountId) ?? '')) continue;
     if (f.amount == null) {
       warnings.push(`"${f.title}" (${f.date.split('-').reverse().join('/')}) no tiene importe y no se proyecta.`);
       continue;

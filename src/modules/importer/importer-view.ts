@@ -1,12 +1,12 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { on, toast } from '../../core/events';
-import { formatDate, formatDateTime } from '../../core/dates';
+import { formatDate, formatDateTime, monthKey } from '../../core/dates';
 import { sharedStyles } from '../../ui/shared-styles';
 import { icon } from '../../ui/icons';
 import { money } from '../../ui/format';
 import { confirmDialog } from '../../ui/dialog';
 import type { StatementTotals } from '../../core/pdftext';
-import { parseAmount, autoMap, extractRows, normalizeDesc, headerSignature, closingBalance, cellText, type Table, type ColumnMapping, type ParsedRow } from '../../core/importing';
+import { parseAmount, parseDate, autoMap, extractRows, normalizeDesc, headerSignature, closingBalance, cellText, type Table, type ColumnMapping, type ParsedRow } from '../../core/importing';
 import { listAccounts } from '../accounts/service';
 import type { Account } from '../accounts/model';
 import { categoriesRepo, categoryMap, fullName } from '../categories/service';
@@ -178,6 +178,28 @@ export class FpImporter extends LitElement {
     this.busy = false;
   }
 
+  /** Fechas de cierre y vencimiento leídas del resumen (para guardarlas en la tarjeta). */
+  private statementDates(): Array<{ period: string; closing: string; due: string }> {
+    const d = this.totals?.dates;
+    if (!d) return [];
+    const p = (x?: string) => (x ? parseDate(x, 'dmy') : null);
+    const out: Array<{ period: string; closing: string; due: string }> = [];
+    const c = p(d.closing), du = p(d.due), nc = p(d.nextClosing), nd = p(d.nextDue);
+    if (c && du && du > c) out.push({ period: monthKey(c), closing: c, due: du });
+    if (nc && nd && nd > nc && (!c || nc > c)) out.push({ period: monthKey(nc), closing: nc, due: nd });
+    return out;
+  }
+  private async saveStatementDates(acc: Account): Promise<number> {
+    const dates = this.statementDates();
+    if (!dates.length) return 0;
+    const card = (await cardsRepo.list()).find((c) => c.accountId === acc.id || c.usdAccountId === acc.id);
+    if (!card) return 0;
+    const ov = { ...(card.statementOverrides ?? {}) };
+    for (const x of dates) ov[x.period] = { closing: x.closing, due: x.due };
+    await cardsRepo.update(card.id, { statementOverrides: ov });
+    return dates.length;
+  }
+
   private async doImport() {
     const acc = this.account!;
     const old = this.review.filter((r) => r.include && r.status === 'before_opening').length;
@@ -187,7 +209,8 @@ export class FpImporter extends LitElement {
       const other = (kind: 'expense' | 'income') => this.cats.find((c) => c.kind === kind && c.name === (kind === 'expense' ? 'Otros gastos' : 'Otros ingresos'))?.id ?? this.cats.find((c) => c.kind === kind)!.id;
       const res = await commitImport(acc, this.fileName, this.review, { expense: other('expense'), income: other('income') });
       if (this.remember && this.table && this.mapping) await saveProfile(headerSignature(this.table, this.mapping.headerRow), acc.id, this.mapping, `${acc.name} (${this.fileName.split('.').pop()?.toUpperCase()})`);
-      toast(`${res.created} movimientos importados en ${acc.name}`, 'success');
+      const nd = acc.kind === 'liability' ? await this.saveStatementDates(acc) : 0;
+      toast(`${res.created} movimientos importados en ${acc.name}${nd ? '. Fechas de cierre y vencimiento guardadas en la tarjeta' : ''}`, 'success');
       const nocat = this.review.filter((r) => r.include && (r.type === 'expense' || r.type === 'income') && !r.categoryId).length;
       this.reset();
       await this.load();
@@ -438,6 +461,7 @@ export class FpImporter extends LitElement {
       <b>Saldo del resumen</b>
       ${line('Pesos', t.pesos, after(acc.id, this.appBalance), 'ARS')}
       ${this.usdAccount ? line('Dólares', t.usd, after(this.usdAccount.id, this.usdBalance), 'USD') : nothing}
+      ${this.statementDates().length ? html`<div>Fechas del resumen: ${this.statementDates().map((x) => `cierre ${formatDate(x.closing)}, vence ${formatDate(x.due)}`).join(' · próximo: ')} <button class="link-btn" @click=${async () => { const n = await this.saveStatementDates(acc); toast(n ? 'Fechas guardadas en la tarjeta: la Agenda y el flujo de fondos ya las usan' : 'No encontré la tarjeta de esta cuenta', n ? 'success' : 'warning'); }}>Guardar fechas en la tarjeta</button> <span class="muted">(también se guardan al importar)</span></div>` : nothing}
       <span class="muted">Si hay diferencia, puede faltar la deuda que ya tenías antes (cargala como saldo inicial de la tarjeta), un pago o una cuota.</span>
     </div>`;
   }
@@ -461,6 +485,7 @@ export class FpImporter extends LitElement {
   static styles = [
     sharedStyles,
     css`
+      .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--c-primary); font-weight: 600; cursor: pointer; text-decoration: underline; }
       .steps { list-style: none; display: flex; gap: 8px; padding: 0; margin: -4px 0 16px; flex-wrap: wrap; }
       .steps li { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--text-3); font-weight: 600; }
       .steps li span { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-size: 12px; }

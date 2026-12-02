@@ -224,7 +224,8 @@ export class FpRuleForm extends LitElement {
               })}</div>`
             : null}
           <div class="form-grid">
-            <div class="field"><label>Desde (mes)</label><input type="month" .value=${d.startMonth} @change=${(e: Event) => val(e) && this.set({ startMonth: val(e) })} /></div>
+            <div class="field"><label>Desde (mes)</label><input type="month" .value=${d.startMonth} @change=${(e: Event) => val(e) && this.set({ startMonth: val(e) })} />
+              ${d.startMonth < monthKey(today()) && !this.ruleId ? html`<span class="help" style="color: var(--c-warning)">Empieza en un mes pasado: se van a generar cobros o pagos vencidos desde ${d.startMonth.split('-').reverse().join('/')}. Si ya ocurrieron, poné el mes actual (el aumento por porcentaje o índice usa su propia fecha base).</span>` : null}</div>
             <div class="field"><label>Hasta (opcional)</label><input type="month" .value=${d.endMonth ?? ''} @change=${(e: Event) => this.set({ endMonth: val(e) || null })} /><span class="help">Ej: último mes del contrato.</span></div>
           </div>
         </section>

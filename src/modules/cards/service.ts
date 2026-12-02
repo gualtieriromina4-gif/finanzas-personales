@@ -191,7 +191,9 @@ export async function statementInfo(cw: CardWithAccount, period: MonthKey, accou
   const due = dueDate(sch, period, H);
   const ps = await cardPostings(account.id);
   const inRange = ps.filter((p) => p.date >= from && p.date <= to).sort((a, b) => a.date.localeCompare(b.date));
-  const debtAtClosing = (await accountBalances([account], to)).get(account.id) ?? 0;
+  let debtAtClosing = (await accountBalances([account], to)).get(account.id) ?? 0;
+  // Si la deuda inicial se cargó entre el cierre y el vencimiento, es el saldo de este resumen ya cerrado.
+  if (account.openingDate > to && account.openingDate <= due) debtAtClosing += account.openingBalance;
   const paidAfterClosing = ps.filter((p) => p.date > to && p.amount > 0).reduce((a, p) => a + p.amount, 0);
   return {
     period, closing: to, due, from, postings: inRange,

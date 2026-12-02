@@ -87,3 +87,18 @@ describe('cuotas en tarjeta', () => {
     expect(si.charges).toBe(100_000_00);
   });
 });
+
+describe('deuda inicial cargada después del cierre', () => {
+  it('es el saldo del resumen ya cerrado: se paga en su vencimiento', async () => {
+    await createCard({ name: 'Visa', bank: 'Galicia', network: 'Visa', last4: '', limit: 9_000_000_00, closingDay: 26, dueDay: 4, paymentAccountId: galicia, openingDebt: 79_694_83, color: '#000', notes: '' });
+    const cw = (await listCards())[0];
+    await accountsRepo.update(cw.account.id, { openingDate: '2026-12-01' });
+    const acc = (await accountsRepo.get(cw.account.id))!;
+    const nov = await statementInfo({ ...cw, account: acc }, '2026-11', acc);
+    expect(nov.closing).toBe('2026-11-26');
+    expect(nov.due).toBe('2026-12-04');
+    expect(nov.dueAmount).toBe(79_694_83);
+    const dec = await statementInfo({ ...cw, account: acc }, '2026-12', acc);
+    expect(dec.dueAmount).toBe(79_694_83); // sigue siendo deuda al cierre de diciembre si no se paga
+  });
+});

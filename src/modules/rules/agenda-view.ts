@@ -88,6 +88,15 @@ export class FpAgenda extends LitElement {
     toast(`${i.title} (${formatDate(i.date)}): omitido`, 'info');
   }
 
+  /** Vencidos con fecha anterior al saldo inicial de su cuenta: ya están en ese saldo. */
+  private stale(overdue: FlowItem[]): FlowItem[] {
+    return overdue.filter((i) => i.canSkip && i.accountId && i.date < (this.accounts.find((a) => a.id === i.accountId)?.openingDate ?? ''));
+  }
+  private async skipStale(list: FlowItem[]) {
+    for (const i of list) await flowProvider(i.providerId)!.skip!(i);
+    toast(`${list.length} vencido${list.length === 1 ? '' : 's'} omitido${list.length === 1 ? '' : 's'}`, 'success');
+  }
+
   private async doReopen(i: FlowItem) {
     await flowProvider(i.providerId)!.reopen!(i);
     toast(i.status === 'confirmed' ? 'Confirmación deshecha: el movimiento se eliminó' : 'Vuelve a estar pendiente', 'info');
@@ -196,6 +205,10 @@ export class FpAgenda extends LitElement {
           ${overdue.length
             ? html`<section class="card group late-group">
                 <div class="card-head"><h2>${icon('alert', 18)} Vencidos sin confirmar</h2><span class="hint">${overdue.length}</span></div>
+                ${this.stale(overdue).length
+                  ? html`<div class="stale small"><span>${this.stale(overdue).length} son de antes del saldo inicial que cargaste en su cuenta, así que ya están incluidos en ese saldo (o no ocurrieron). No se usan en la proyección.</span>
+                      <button class="btn" @click=${() => this.skipStale(this.stale(overdue))}>Omitirlos</button></div>`
+                  : null}
                 ${overdue.map((i) => this.row(i))}
               </section>`
             : null}
@@ -242,6 +255,8 @@ export class FpAgenda extends LitElement {
       .btn.ok { padding: 6px 11px; font-size: 13px; color: var(--c-primary); border-color: color-mix(in srgb, var(--c-primary) 40%, var(--border)); }
       .confirmed .t, .skipped .t { color: var(--text-3); }
       .skipped .amt { text-decoration: line-through; opacity: 0.6; }
+      .stale { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--surface-2); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
+      .stale span { flex: 1; min-width: 200px; }
       .confirm { background: var(--surface-2); border-radius: var(--radius-sm); padding: 14px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 12px; }
       .chk { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
       .chk input { width: 17px; height: 17px; min-height: 0; margin: 0; accent-color: var(--c-primary); flex: none; }

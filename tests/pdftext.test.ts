@@ -31,6 +31,22 @@ describe('PDF a tabla', () => {
     expect(rows[0].description).toBe('MERPAGO*CAFE DEL PARQUE');
     expect(rows[0].reference).toBe('123456');
   });
+  it('resumen Visa Galicia: comprobante a la derecha y fechas de cierre y vencimiento', () => {
+    const items = [
+      it_('29-Oct-26', 120, 760), it_('11-Nov-26', 190, 760), it_('26-Nov-26', 260, 760), it_('04-Dic-26', 330, 760), it_('30-Dic-26', 400, 760), it_('08-Ene-27', 470, 760),
+      it_('FECHA', 40, 700), it_('REFERENCIA', 100, 700), it_('CUOTA', 300, 700), it_('COMPROBANTE', 340, 700), it_('PESOS', 450, 700), it_('DÓLARES', 520, 700),
+      it_('08-11-26', 40, 680), it_('K MERPAGO*SABORETTO', 100, 680), it_('549359', 340, 680), it_('68.900,00', 430, 680),
+      it_('26-11-26', 40, 665), it_('SELLOS ALTAS/RENOVACIONES', 100, 665), it_('10.794,83', 430, 665),
+      it_('TOTAL A PAGAR', 60, 640), it_('79.694,83', 430, 640), it_('0,00', 520, 640),
+    ];
+    const { table, totals } = pdfLinesToTable(items);
+    expect(totals).toEqual({ pesos: '79.694,83', usd: '0,00', dates: { closing: '26-Nov-26', due: '04-Dic-26', nextClosing: '30-Dic-26', nextDue: '08-Ene-27' } });
+    expect(table.slice(1).map((r) => [r[0], r[1], r[2], r[3]])).toEqual([
+      ['08-11-26', '549359', 'K MERPAGO*SABORETTO', '68.900,00'],
+      ['26-11-26', null, 'SELLOS ALTAS/RENOVACIONES', '10.794,83'],
+    ]);
+    expect([parseDate('04-Dic-26', 'dmy'), parseDate('08-Ene-27', 'dmy')]).toEqual(['2026-12-04', '2027-01-08']);
+  });
   it('extracto bancario sin encabezado reconocible: importe y saldo', () => {
     const { table } = pdfLinesToTable([it_('21/11/2026', 40, 500), it_('COMPRA CARREFOUR', 120, 500), it_('-45.320,50', 380, 500), it_('8.954.679,50', 470, 500)]);
     const { rows } = extractRows(table, autoMap(table));
