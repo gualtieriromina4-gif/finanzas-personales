@@ -111,3 +111,7 @@ dialog.fp-dialog button {
 }
 dialog.fp-dialog button.primary { background: var(--c-primary); border-color: var(--c-primary); color: var(--c-on-primary); }
 dialog.fp-dialog button.danger { background: var(--c-danger); border-color: var(--c-danger); color: #fff; }
+dialog.fp-dialog .fp-dialog-choices { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+dialog.fp-dialog button.fp-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; padding: 12px 14px; width: 100%; }
+dialog.fp-dialog button.fp-choice span { font-weight: 400; font-size: 13px; opacity: 0.85; white-space: pre-line; }
+dialog.fp-dialog button.fp-choice.danger { background: var(--surface); color: var(--c-danger); border-color: var(--c-danger); }

@@ -9,7 +9,8 @@ import { formatDateTime } from '../../core/dates';
 import { on, toast } from '../../core/events';
 import { sharedStyles } from '../../ui/shared-styles';
 import { icon } from '../../ui/icons';
-import { confirmDialog, passwordDialog } from '../../ui/dialog';
+import { confirmDialog, passwordDialog, choiceDialog } from '../../ui/dialog';
+import { planMerge } from '../../data/merge';
 import { isEncryptedFile, decryptText, WrongPasswordError } from '../../core/crypto';
 import { registry } from '../../app/registry';
 
@@ -19,6 +20,7 @@ const ACTION_LABEL: Record<string, string> = {
   delete: 'Baja',
   restore: 'Restauración',
   import: 'Importación de backup',
+  merge: 'Backup combinado',
 };
 
 const SETTING_LABEL: Record<string, string> = {
@@ -119,6 +121,38 @@ export class FpSettings extends LitElement {
     }
   }
 
+  private async mergeImport(backup: import('../../data/backup').BackupFile) {
+    this.busy = true;
+    try {
+      const plan = await planMerge(backup);
+      const t = plan.totals;
+      const NAMES: Record<string, string> = { transactions: 'movimientos', accounts: 'cuentas', categories: 'categorías', rules: 'recurrentes', cards: 'tarjetas', budgets: 'presupuestos', goals: 'objetivos', documents: 'documentos', categoryRules: 'reglas de categoría', loans: 'préstamos', installmentPlans: 'compras en cuotas' };
+      const lines = Object.entries(plan.stats)
+        .filter(([n, s]) => NAMES[n] && (s.added || s.updated))
+        .map(([n, s]) => `• ${NAMES[n]}: ${[s.added ? `${s.added} nuevos` : '', s.updated ? `${s.updated} actualizados` : ''].filter(Boolean).join(', ')}`);
+      const uni = Object.entries(plan.unified).filter(([n]) => n === 'accounts' || n === 'categories' || n === 'rules' || n === 'cards');
+      const msg = [
+        !t.added && !t.updated ? 'El backup no trae nada nuevo para este dispositivo.' : `Se van a sumar ${t.added} registros y actualizar ${t.updated}.`,
+        ...lines,
+        t.kept ? `Se conservan ${t.kept} registros de este dispositivo porque son más nuevos.` : '',
+        uni.length ? `Se reconocen como iguales por tener el mismo nombre: ${uni.map(([n, v]) => `${v.length} ${NAMES[n]}`).join(', ')}${plan.unified.accounts?.length ? ` (${plan.unified.accounts.slice(0, 4).join(', ')}${plan.unified.accounts.length > 4 ? '…' : ''})` : ''}.` : '',
+        'Antes se descarga un backup de este dispositivo, por seguridad.',
+      ].filter(Boolean).join('\n');
+      this.busy = false;
+      if (!t.added && !t.updated) return toast('El backup no trae nada nuevo', 'info');
+      if (!(await confirmDialog({ title: 'Combinar backup', message: msg, confirmLabel: 'Combinar' }))) return;
+      this.busy = true;
+      await exportBackupNow();
+      await plan.apply();
+      toast(`Backup combinado: ${t.added} nuevos, ${t.updated} actualizados`, 'success');
+    } catch (err) {
+      console.error(err);
+      toast('No se pudo combinar. No se modificó ningún dato.', 'danger');
+    } finally {
+      this.busy = false;
+    }
+  }
+
   private async onImportFile(e: Event) {
     const input = e.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -152,6 +186,16 @@ export class FpSettings extends LitElement {
       return;
     }
     const total = Object.values(v.backup.counts ?? {}).reduce((a, b) => a + b, 0);
+    const mode = await choiceDialog({
+      title: 'Importar backup',
+      message: `Backup del ${formatDateTime(v.backup.exportedAt)} con ${total} registros. ¿Qué querés hacer con los datos de este dispositivo?`,
+      choices: [
+        { value: 'merge', primary: true, label: 'Combinar con lo que hay acá', detail: 'Suma lo nuevo de cada lado y, si algo cambió en los dos, queda lo más reciente. Ideal para pasar datos entre la PC y el celular.' },
+        { value: 'replace', danger: true, label: 'Reemplazar todo', detail: 'Este dispositivo queda igual al backup. Lo que cargaste acá y no está en el backup se pierde.' },
+      ],
+    });
+    if (!mode) return;
+    if (mode === 'merge') return this.mergeImport(v.backup);
     const ok = await confirmDialog({
       title: 'Restaurar backup',
       message:
@@ -265,7 +309,7 @@ export class FpSettings extends LitElement {
             </div>
             <p class="muted small explain">
               Tus datos viven solo en este navegador. El backup descarga <strong>todo</strong> (incluido el historial) en un archivo JSON.
-              Guardalo en Drive o similar. También sirve para pasar los datos entre la PC y el celular: exportás en uno e importás en el otro.
+              Guardalo en Drive o similar. También sirve para pasar los datos entre la PC y el celular: exportás en uno e importás en el otro eligiendo <strong>Combinar</strong>, así no se pierde lo que cargaste en cada uno.
             </p>
             <div class="row">
               <button class="btn primary" ?disabled=${this.busy} @click=${this.onExport}>${icon('download', 17)} Exportar backup</button>

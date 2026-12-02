@@ -50,7 +50,7 @@ async function serialize(value: unknown): Promise<unknown> {
   return value;
 }
 
-function deserialize(value: unknown): unknown {
+export function deserialize(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(deserialize);
   if (value && typeof value === 'object') {
     const obj = value as Record<string, unknown>;

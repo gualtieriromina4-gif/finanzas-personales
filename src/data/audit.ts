@@ -2,7 +2,7 @@ import { newId } from '../core/records';
 import { nowISO } from '../core/dates';
 import { getDB } from './db';
 
-export type AuditAction = 'create' | 'update' | 'delete' | 'restore' | 'import';
+export type AuditAction = 'create' | 'update' | 'delete' | 'restore' | 'import' | 'merge';
 
 export interface AuditEntry {
   id: string;

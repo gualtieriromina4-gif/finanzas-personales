@@ -13,7 +13,7 @@ La arquitectura completa está en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)
 - **Instalar en la PC:** abrir el link en Chrome/Edge → ícono de instalar en la barra de direcciones.
 
 > Los datos de la PC y del celular son independientes hasta que exista sincronización.
-> Para pasar datos de uno a otro: **Ajustes → Exportar backup** en uno, **Importar backup** en el otro.
+> Para pasar datos de uno a otro: **Ajustes → Exportar backup** en uno, **Importar backup → Combinar** en el otro.
 
 ## Desarrollo
 
@@ -69,3 +69,4 @@ tests/        tests unitarios
 | E13 Informes y salud financiera | ✅ |
 | E14 Seguridad: PIN, backup cifrado y automático, primeros pasos | ✅ |
 | E15 Ordenar movimientos (recategorizar en lote, reglas por comercio) | ✅ |
+| E16 Combinar backups entre PC y celular | ✅ |

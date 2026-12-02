@@ -1,6 +1,6 @@
 # Arquitectura — App de Finanzas Personales
 
-Estado: **aprobada** (29/11/2026). E0–E14 aprobadas (con E13 se completó el plan original); E15 construida, pendiente de aprobación. Etapas extra: E14 Seguridad y puesta a punto, E15 Ordenar movimientos. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
+Estado: **aprobada** (29/11/2026). E0–E15 aprobadas (con E13 se completó el plan original); E16 construida, pendiente de aprobación. Etapas extra: E14 Seguridad y puesta a punto, E15 Ordenar movimientos, E16 Combinar backups. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
 
 ---
 
@@ -149,12 +149,14 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 | E13 Informes y salud financiera | Gráficos e indicadores |
 | E14 Seguridad y puesta a punto | PIN, backup cifrado y automático, primeros pasos (extra) |
 | E15 Ordenar movimientos | Recategorizar en lote, reglas automáticas por comercio (extra) |
+| E16 Combinar backups | Pasar datos entre PC y celular sin perder lo de ninguno (extra) |
 
-## 11. Decisiones tomadas (29/11/2026)
+## 11. Decisiones tomadas
 
 1. **Dispositivos:** PC y celular. App instalable en ambos; datos entre dispositivos vía backup hasta que exista sincronización.
 2. **Código:** repositorio GitHub `finanzas-personales`, publicación automática en GitHub Pages.
 3. **Cuotas:** prorrateo por mes de resumen; cuotas futuras como pasivo comprometido.
+4. **Sincronización (01/12/2026):** por ahora no; Romi pasa backups a mano entre la PC y el celular. Se suma la opción de combinarlos (E16).
 
 ## 12. Estado de avance
 
@@ -175,7 +177,8 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 | E12 PDF y conciliación | Aprobada y publicada |
 | E13 Informes y salud financiera | Aprobada y publicada |
 | E14 Seguridad y puesta a punto | Aprobada y publicada |
-| E15 Ordenar movimientos | Construida (158 tests OK), pendiente de aprobación |
+| E15 Ordenar movimientos | Aprobada y publicada |
+| E16 Combinar backups | Construida (161 tests OK), pendiente de aprobación |
 
 App publicada: https://gualtieriromina4-gif.github.io/finanzas-personales/
 Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
@@ -315,3 +318,10 @@ Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
 - Pantalla Ordenar (`/ordenar`): grupos de lo que está en "Otros" (o de todos los movimientos, para corregir), por período y búsqueda; elegir categoría y "Pasar N" cambia todos los marcados en una sola transacción (`recategorizeBulk`, con auditoría y rev) y crea la regla, que además ordena los "Otros" anteriores al período. Deshacer devuelve cada movimiento a su categoría anterior y borra la regla recién creada.
 - Pestaña Reglas: crear, editar, pausar, eliminar, vista previa de cuántos "Otros" ordenaría y "Aplicar a lo que está en Otros". Las reglas solo cambian lo que está en "Otros"; lo ya categorizado se corrige a mano desde la vista "Todos".
 - Aviso en el inicio con 5 o más movimientos en "Otros" en 3 meses; al terminar una importación con 3 o más sin categoría, la app ofrece ordenarlos. Paso opcional en "Primeros pasos" y botón "Ordenar" en Movimientos.
+
+### Notas de implementación E16
+- Importar backup ofrece **Combinar** (recomendado) o **Reemplazar todo**. Combinar está en `src/data/merge.ts`: arma un plan sin escribir (para mostrar el resumen) y lo aplica en una sola transacción; antes descarga un backup del dispositivo.
+- Lo que está de un solo lado se suma. Si el mismo registro (mismo id) está en los dos, queda el de `updatedAt` más reciente; los borrados lógicos también viajan. El historial (auditoría) se une. Tema y diseño del inicio se mantienen.
+- Lo creado por separado en cada dispositivo se unifica por clave natural: categorías (tipo + padre + nombre), cuentas (nombre + moneda), tarjetas (cuenta), recurrentes (tipo + nombre), préstamos, objetivos, compras en cuotas, presupuestos, reglas de categoría, feriados, cotizaciones, valuaciones, cierres y formatos de importación. Movimientos generados por la app (sueldo de un mes, cuota, pago de tarjeta, plazo fijo) por su origen, e importados por la huella de la fila + cuenta. Las referencias del backup (cualquier UUID) se reemplazan por los ids locales; las ocurrencias de reglas (`regla:período`) quedan unificadas solas.
+- En un registro unificado gana el que se editó después de crearse (rev > 1); si se editaron los dos, el más reciente; si ninguno, el local. Así una cuenta recién creada en el celular no pisa el saldo inicial cargado en la PC.
+- Las líneas de cada movimiento viajan con él: si gana la versión del backup se reemplazan todas.

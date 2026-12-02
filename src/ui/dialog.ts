@@ -95,3 +95,54 @@ export function passwordDialog(opts: { title: string; message: string; confirm?:
     a.focus();
   });
 }
+
+/** Diálogo con varias opciones. Devuelve el valor elegido o null si se cancela. */
+export function choiceDialog<T extends string>(opts: {
+  title: string;
+  message: string;
+  choices: Array<{ value: T; label: string; detail?: string; primary?: boolean; danger?: boolean }>;
+}): Promise<T | null> {
+  return new Promise((resolve) => {
+    const d = document.createElement('dialog');
+    d.className = 'fp-dialog';
+    const h = document.createElement('h2');
+    h.textContent = opts.title;
+    const p = document.createElement('p');
+    p.textContent = opts.message;
+    const list = document.createElement('div');
+    list.className = 'fp-dialog-choices';
+    const close = (v: T | null) => {
+      d.close();
+      d.remove();
+      resolve(v);
+    };
+    for (const c of opts.choices) {
+      const b = document.createElement('button');
+      b.className = `fp-choice${c.primary ? ' primary' : ''}${c.danger ? ' danger' : ''}`;
+      const t = document.createElement('strong');
+      t.textContent = c.label;
+      b.append(t);
+      if (c.detail) {
+        const s = document.createElement('span');
+        s.textContent = c.detail;
+        b.append(s);
+      }
+      b.onclick = () => close(c.value);
+      list.append(b);
+    }
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+    const cancel = document.createElement('button');
+    cancel.textContent = 'Cancelar';
+    cancel.onclick = () => close(null);
+    actions.append(cancel);
+    d.append(h, p, list, actions);
+    document.body.appendChild(d);
+    d.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      close(null);
+    });
+    d.showModal();
+    cancel.focus();
+  });
+}
