@@ -5,6 +5,7 @@ import { listCards, cardOverview, syncInstallments } from './service';
 import { cardsFlowProvider } from './flows';
 import './cards-view';
 import './card-form';
+import './statement-view';
 import './card-detail';
 import './plan-form';
 import './widgets';
@@ -16,6 +17,7 @@ export const cardsModule: AppModule = {
   routes: [
     { path: '/tarjetas', title: 'Tarjetas', render: () => html`<fp-cards></fp-cards>` },
     { path: '/tarjetas/nueva', title: 'Nueva tarjeta', render: () => html`<fp-card-form></fp-card-form>` },
+    { path: '/tarjetas/resumen', title: 'Cargar desde el resumen', render: () => html`<fp-card-statement></fp-card-statement>` },
     { path: '/tarjetas/:id/editar', title: 'Editar tarjeta', render: (p) => html`<fp-card-form .cardId=${p.id}></fp-card-form>` },
     { path: '/tarjetas/:id', title: 'Tarjeta', render: (p) => html`<fp-card-detail .cardId=${p.id}></fp-card-detail>` },
     { path: '/cuotas/nueva', title: 'Compra en cuotas', render: () => html`<fp-plan-form></fp-plan-form>` },

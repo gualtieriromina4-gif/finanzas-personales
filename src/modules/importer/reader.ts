@@ -39,8 +39,8 @@ async function readXlsx(file: Blob): Promise<Table> {
   return best;
 }
 
-/** PDF con texto (no escaneado): se arman renglones con posición y se convierten en tabla. */
-async function readPdf(buf: ArrayBuffer): Promise<ReadResult> {
+/** Texto con posición de cada fragmento de un PDF (no escaneado). */
+export async function pdfItems(buf: ArrayBuffer): Promise<TextItem[]> {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const { default: workerUrl } = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url');
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -62,6 +62,12 @@ async function readPdf(buf: ArrayBuffer): Promise<ReadResult> {
   }
   await doc.cleanup?.();
   if (!items.length) throw new ReadError('El PDF no tiene texto (parece escaneado). Descargá el resumen digital desde el home banking.');
+  return items;
+}
+
+/** PDF con texto (no escaneado): se arman renglones con posición y se convierten en tabla. */
+async function readPdf(buf: ArrayBuffer): Promise<ReadResult> {
+  const items = await pdfItems(buf);
   const { table, totals } = pdfLinesToTable(items);
   if (table.length < 2) throw new ReadError('No encontré movimientos en el PDF (renglones que empiecen con fecha y terminen con un importe). Probá con la descarga en Excel o CSV.');
   return { table, totals };

@@ -34,6 +34,8 @@ export interface InstallmentPlan extends BaseRecord {
   firstStatement: MonthKey;
   cancel: { statement: MonthKey; date: ISODate; amount: Cents } | null;
   notes: string;
+  /** Cuotas que ya estaban incluidas en la deuda inicial (cargada desde un resumen): no se registran. */
+  alreadyIn?: number;
 }
 
 export const NETWORKS: CardNetwork[] = ['Visa', 'Mastercard', 'American Express', 'Cabal', 'Naranja', 'Otra'];

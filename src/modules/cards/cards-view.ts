@@ -59,7 +59,8 @@ export class FpCards extends LitElement {
         <div><h1>Tarjetas</h1><p class="sub">Resúmenes, vencimientos y cuotas</p></div>
         <div class="row">
           ${cards.length ? html`<a class="btn" href="#/cuotas/nueva">${icon('layers', 17)} Compra en cuotas</a>` : null}
-          <a class="btn primary" href="#/tarjetas/nueva">${icon('plus', 17)} Nueva tarjeta</a>
+          <a class="btn" href="#/tarjetas/nueva">${icon('plus', 17)} Nueva tarjeta</a>
+          <a class="btn primary" href="#/tarjetas/resumen">${icon('upload', 17)} Cargar desde el resumen</a>
         </div>
       </div>
 

@@ -102,7 +102,7 @@ export async function syncInstallments(asOf: ISODate = today()): Promise<number>
     const rows = installmentRows({ total: p.total, count: p.count, firstStatement: p.firstStatement, cancel: p.cancel });
     const wanted: Array<{ ref: string; date: ISODate; amount: Cents; label: string }> = [];
     for (const r of rows) {
-      if (r.canceled) continue;
+      if (r.canceled || r.n <= (p.alreadyIn ?? 0)) continue;
       const date = r.n === 1 ? p.date : closingDate(sch, r.statement, H);
       if (date <= asOf) wanted.push({ ref: refFor(p, r.n), date, amount: r.amount, label: `Cuota ${r.n}/${p.count}` });
     }
@@ -214,7 +214,7 @@ export async function futureInstallments(cardId?: string, asOf: ISODate = today(
     if (!card) continue;
     const sch = schedule(card);
     for (const r of installmentRows({ total: p.total, count: p.count, firstStatement: p.firstStatement, cancel: p.cancel })) {
-      if (r.canceled) continue;
+      if (r.canceled || r.n <= (p.alreadyIn ?? 0)) continue;
       const date = r.n === 1 ? p.date : closingDate(sch, r.statement, H);
       if (date > asOf) out.set(r.statement, (out.get(r.statement) ?? 0) + r.amount);
     }

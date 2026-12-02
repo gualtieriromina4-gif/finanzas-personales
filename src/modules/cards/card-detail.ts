@@ -104,6 +104,7 @@ export class FpCardDetail extends LitElement {
           <p class="sub">${o.card.network} · ${o.card.bank}${o.card.last4 ? ` · •••• ${o.card.last4}` : ''} · cierra el ${o.card.closingDay}, vence el ${o.card.dueDay}</p>
         </div>
         <div class="row">
+          <a class="btn" href="#/tarjetas/resumen?tarjeta=${o.card.id}">${icon('upload', 17)} Actualizar con el resumen</a>
           <a class="btn" href="#/tarjetas/${o.card.id}/editar">${icon('edit', 17)} Editar</a>
           <a class="btn primary" href="#/cuotas/nueva?tarjeta=${o.card.id}">${icon('plus', 17)} Compra en cuotas</a>
         </div>
