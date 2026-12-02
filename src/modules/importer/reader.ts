@@ -73,13 +73,56 @@ async function readPdf(buf: ArrayBuffer): Promise<ReadResult> {
   return { table, totals };
 }
 
+/**
+ * Foto o captura de pantalla: se lee el texto en el dispositivo (Tesseract, en español) y cada
+ * renglón reconocido se pasa como un renglón del PDF, para reusar la misma lectura de movimientos.
+ */
+export async function imageItems(file: Blob, onProgress?: (pct: number) => void): Promise<TextItem[]> {
+  const { createWorker, OEM, PSM } = await import('tesseract.js');
+  const base = new URL('ocr/', document.baseURI).href;
+  const worker = await createWorker('spa', OEM.LSTM_ONLY, {
+    workerPath: `${base}worker.min.js`, corePath: base, langPath: base, gzip: true, workerBlobURL: false,
+    logger: (m) => m.status === 'recognizing text' && onProgress?.(Math.round(m.progress * 100)),
+  });
+  try {
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO, preserve_interword_spaces: '1' });
+    const { data } = await worker.recognize(file, {}, { blocks: true });
+    const items: TextItem[] = [];
+    let row = 0;
+    for (const b of data.blocks ?? [])
+      for (const p of b.paragraphs)
+        for (const l of p.lines) {
+          row++;
+          for (const w of l.words) {
+            if (!w.text.trim() || w.confidence < 5) continue;
+            // y sintética por renglón: groupLines agrupa exacto lo que Tesseract ya agrupó.
+            items.push({ str: w.text, x: w.bbox.x0, y: -row * 10, w: w.bbox.x1 - w.bbox.x0, page: 1 });
+          }
+        }
+    if (!items.length) throw new ReadError('No pude leer texto en la imagen. Probá con una captura más nítida o el PDF del banco.');
+    return items;
+  } finally {
+    await worker.terminate();
+  }
+}
+
+async function readImage(file: Blob, onProgress?: (pct: number) => void): Promise<ReadResult> {
+  const items = await imageItems(file, onProgress);
+  const { table, totals } = pdfLinesToTable(items);
+  if (table.length < 2 && !totals?.pesos) throw new ReadError('No encontré movimientos ni saldo en la imagen. Probá con una captura donde se vean la fecha, la descripción y el importe, o con el PDF del banco.');
+  return { table, totals, image: true };
+}
+
 export interface ReadResult {
+  /** Se leyó de una foto o captura (los datos pueden tener errores de lectura: revisarlos). */
+  image?: boolean;
   table: Table;
   /** Saldos informados en un resumen PDF (para conciliar). */
   totals?: StatementTotals | null;
 }
 
-export async function readTable(file: File): Promise<ReadResult> {
+export async function readTable(file: File, onProgress?: (pct: number) => void): Promise<ReadResult> {
+  if (/^image\//.test(file.type) || /\.(png|jpe?g|webp|heic|heif|bmp)$/i.test(file.name)) return readImage(file, onProgress);
   const buf = await file.arrayBuffer();
   const head = new Uint8Array(buf.slice(0, 8));
   const isZip = head[0] === 0x50 && head[1] === 0x4b; // .xlsx

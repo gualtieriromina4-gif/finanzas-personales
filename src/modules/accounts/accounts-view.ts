@@ -62,6 +62,7 @@ export class FpAccounts extends LitElement {
         <div><h1>Cuentas</h1><p class="sub">Saldos al ${formatDate(today())}</p></div>
         <div class="row">
           <a class="btn" href="#/tarjetas">${icon('wallet', 17)} Tarjetas</a>
+          <a class="btn" href="#/importar">${icon('upload', 17)} Actualizar con extracto o foto</a>
           <a class="btn primary" href="#/cuentas/nueva">${icon('plus', 17)} Nueva cuenta</a>
         </div>
       </div>

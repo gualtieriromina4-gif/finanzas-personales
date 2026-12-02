@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pdfLinesToTable, type TextItem } from '../src/core/pdftext';
+import { pdfLinesToTable, headerDate, type TextItem } from '../src/core/pdftext';
 import { autoMap, extractRows, installmentOf, parseDate } from '../src/core/importing';
 
 const it_ = (str: string, x: number, y: number, page = 1): TextItem => ({ str, x, y, w: str.length * 5, page });
@@ -61,5 +61,31 @@ describe('PDF a tabla', () => {
     expect(installmentOf('CUOTA 3 DE 12 GARBARINO')).toEqual({ n: 3, of: 12 });
     expect(installmentOf('COMPRA 21/11 CAFE')).toBeNull();
     expect(installmentOf('NETFLIX')).toBeNull();
+  });
+  it('captura de la app del banco: fecha como título, signo y $ separados, importes sin centavos', () => {
+    const items = [
+      it_('Saldo disponible', 40, 900), it_('$ 125.430,50', 40, 880),
+      it_('Hoy', 40, 840),
+      it_('Transferencia recibida Juan', 40, 820), it_('+$ 25.000', 400, 820),
+      it_('Compra Carrefour', 40, 800), it_('-$', 390, 800), it_('12.345,67', 405, 800),
+      it_('28 de noviembre', 40, 770),
+      it_('Pago de servicios Edemsa', 40, 750), it_('−', 385, 750), it_('$ 8.900', 395, 750),
+    ];
+    const { table, totals } = pdfLinesToTable(items, { today: '2026-12-01' });
+    expect(totals?.pesos).toBe('125.430,50');
+    expect(table.slice(1).map((r) => [r[0], r[2], r[3]])).toEqual([
+      ['01/12/2026', 'Transferencia recibida Juan', '25.000'],
+      ['01/12/2026', 'Compra Carrefour', '-12.345,67'],
+      ['28/11/2026', 'Pago de servicios Edemsa', '-8.900'],
+    ]);
+    const { rows } = extractRows(table, autoMap(table));
+    expect(rows.map((r) => r.amount)).toEqual([25_000_00, -12_345_67, -8_900_00]);
+  });
+  it('fechas de encabezado', () => {
+    expect(headerDate('Ayer', '2026-12-01')).toBe('30/11/2026');
+    expect(headerDate('Viernes 28 nov', '2026-12-01')).toBe('28/11/2026');
+    expect(headerDate('15 de diciembre', '2026-12-01')).toBe('15/12/2025');
+    expect(headerDate('05/11', '2026-12-01')).toBe('05/11/2026');
+    expect(headerDate('Compra Carrefour', '2026-12-01')).toBeNull();
   });
 });

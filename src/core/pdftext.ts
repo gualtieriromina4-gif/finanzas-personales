@@ -6,6 +6,7 @@
  */
 import type { Table } from './importing';
 import { normalizeDesc } from './importing';
+import { today } from './dates';
 
 export interface TextItem {
   str: string;
@@ -99,13 +100,78 @@ export interface StatementTotals {
   dates?: { closing: string; due: string; nextClosing?: string; nextDue?: string } | null;
 }
 
-export function pdfLinesToTable(items: TextItem[]): { table: Table; lines: number; totals: StatementTotals | null } {
+const MONTHS = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * Renglón que es solo una fecha, como en las capturas de la app del banco: "Hoy", "Ayer",
+ * "28 de noviembre", "Viernes 28 nov", "28/11". Devuelve dd/mm/aaaa o null.
+ */
+export function headerDate(text: string, ref: string): string | null {
+  const n = normalizeDesc(text).replace(/^(LUNES|MARTES|MIERCOLES|JUEVES|VIERNES|SABADO|DOMINGO)\s+/, '');
+  const [ry, rm, rd] = ref.split('-').map(Number);
+  const fmt = (d: Date) => `${pad2(d.getUTCDate())}/${pad2(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+  if (n === 'HOY') return fmt(new Date(Date.UTC(ry, rm - 1, rd)));
+  if (n === 'AYER') return fmt(new Date(Date.UTC(ry, rm - 1, rd - 1)));
+  let m = n.match(/^(\d{1,2}) (?:DE )?([A-Z]{3,10})(?: (?:DE )?(\d{4}))?$/);
+  let day: number, mon: number, year: number | null;
+  if (m) {
+    const k = MONTHS.indexOf(m[2].slice(0, 3).replace('SET', 'SEP'));
+    if (k < 0) return null;
+    day = +m[1]; mon = k + 1; year = m[3] ? +m[3] : null;
+  } else {
+    m = text.trim().match(/^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?$/);
+    if (!m) return null;
+    day = +m[1]; mon = +m[2]; year = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : null;
+  }
+  if (day < 1 || day > 31 || mon < 1 || mon > 12) return null;
+  // Sin año: el más reciente que no sea futuro.
+  const y = year ?? (mon > rm || (mon === rm && day > rd) ? ry - 1 : ry);
+  return `${pad2(day)}/${pad2(mon)}/${y}`;
+}
+
+const NO_DEC = /^\d{1,3}(\.\d{3})+$|^\d{1,6}$/;
+
+/**
+ * Importes al final del renglón. Une el signo y el "$" sueltos ("-$ 1.500,00", "− $ 1.500") y acepta
+ * importes sin centavos cuando vienen después de un "$" (capturas de apps).
+ */
+function trailingAmounts(rest: Tok[]): Tok[] {
+  const out: Tok[] = [];
+  const isSign = (t?: Tok) => !!t && /^([-−–+]|[-−–+]?\$)$/.test(t.s);
+  while (rest.length) {
+    const last = rest[rest.length - 1];
+    const m = last.s.match(/^([-−–+]?)(\$?)([-−–]?)(.+)$/)!;
+    const body = m[4];
+    let neg = /[-−–]/.test(m[1] + m[3]);
+    let dollar = !!m[2];
+    // Signo y "$" sueltos antes del número (hasta dos fragmentos: "−" "$")
+    let k = rest.length - 2;
+    while (k >= rest.length - 3 && isSign(rest[k])) {
+      if (/[-−–]/.test(rest[k].s)) neg = true;
+      if (rest[k].s.includes('$')) dollar = true;
+      k--;
+    }
+    const ok = AMOUNT_RE.test(body) || (dollar && NO_DEC.test(body));
+    if (!ok) break;
+    const first = rest[k + 1];
+    rest.splice(k + 1);
+    out.unshift({ s: (neg ? '-' : '') + body, x0: first.x0, x1: last.x1 });
+  }
+  return out;
+}
+
+export function pdfLinesToTable(items: TextItem[], opts: { today?: string } = {}): { table: Table; lines: number; totals: StatementTotals | null } {
+  const refDate = opts.today ?? today();
   const lines = groupLines(items);
   const head = findHeader(lines);
   const cols: Col[] = head ? [...head.keys()] : ['pesos', 'balance'];
   const rows: Table = [];
   let totals: StatementTotals | null = null;
   let dates: StatementTotals['dates'] = null;
+  let pendingTotal = false;
+  let current: string | null = null; // fecha de encabezado (capturas: "Hoy", "28 de noviembre")
+  const headed: Table = [];
   for (const l of lines) {
     // Renglón con solo fechas (encabezado del resumen de tarjeta). Galicia/Visa/Master:
     // cierre anterior, vto. anterior, cierre actual, vto. actual, próximo cierre, próximo vto.
@@ -115,22 +181,45 @@ export function pdfLinesToTable(items: TextItem[]): { table: Table; lines: numbe
       continue;
     }
     const d = dateAt(l);
+    const hd = !d || l.toks.length <= 4 ? headerDate(l.text, refDate) : null;
+    if (hd) {
+      current = hd;
+      continue;
+    }
     if (!d) {
-      if (!totals && /\b(SALDO ACTUAL|TOTAL A PAGAR|SALDO A PAGAR|SALDO DEL RESUMEN)\b/.test(normalizeDesc(l.text))) {
-        const am = l.toks.filter((t) => AMOUNT_RE.test(t.s));
+      const nt = normalizeDesc(l.text);
+      // "Saldo disponible" con el importe en el renglón de abajo (capturas de apps)
+      if (!totals && pendingTotal) {
+        pendingTotal = false;
+        const am = trailingAmounts([...l.toks]);
+        if (am.length && am.length === l.toks.length - (l.toks.length - am.length) && l.toks.length <= 3) {
+          totals = { pesos: am[am.length - 1].s, usd: null };
+          continue;
+        }
+      }
+      if (!totals && /\b(SALDO ACTUAL|TOTAL A PAGAR|SALDO A PAGAR|SALDO DEL RESUMEN|SALDO FINAL|SALDO DISPONIBLE|DINERO DISPONIBLE|SALDO EN CUENTA)\b/.test(nt)) {
+        const am = trailingAmounts([...l.toks]).length ? trailingAmounts([...l.toks]) : l.toks.filter((t) => AMOUNT_RE.test(t.s));
+        if (!am.length) pendingTotal = true;
         if (am.length) {
           const pick = (c: Col) => (head?.has(c) ? am.slice().sort((a, b) => Math.abs(a.x1 - head.get(c)!) - Math.abs(b.x1 - head.get(c)!))[0] : null);
           const p = head?.has('pesos') ? pick('pesos') : am[0];
           const u = head?.has('usd') ? pick('usd') : null;
           totals = { pesos: p && p !== u ? p.s : null, usd: u && u !== p ? u.s : null };
         }
+        continue;
+      }
+      // Movimiento sin fecha propia debajo de una fecha de encabezado (capturas de apps)
+      if (current) {
+        const rest = [...l.toks];
+        const am = trailingAmounts(rest);
+        const desc = rest.map((t) => t.s).join(' ').trim();
+        if (am.length && desc && !/\b(SALDO|TOTAL)\b/.test(nt)) headed.push([current, null, desc, am[0].s, am.length > 1 ? am[am.length - 1].s : null]);
       }
       continue;
     }
     const rest = l.toks.slice(d.used);
     // Importes al final del renglón
-    const amounts: Tok[] = [];
-    while (rest.length && AMOUNT_RE.test(rest[rest.length - 1].s)) amounts.unshift(rest.pop()!);
+    const amounts = trailingAmounts(rest);
     if (!amounts.length) continue;
     // Número de comprobante al principio: va a su propia columna
     let ref = rest.length > 1 && /^\d{4,}$/.test(rest[0].s) ? rest.shift()!.s : '';
@@ -159,5 +248,11 @@ export function pdfLinesToTable(items: TextItem[]): { table: Table; lines: numbe
   }
   const label: Record<Col, string> = { pesos: 'Importe', usd: 'Importe USD', debit: 'Débito', credit: 'Crédito', balance: 'Saldo' };
   if (dates) totals = { pesos: totals?.pesos ?? null, usd: totals?.usd ?? null, dates };
+  // Captura de app (sin renglones con fecha propia): Fecha | Descripción | Importe | Saldo
+  if (rows.length < 2 && headed.length > rows.length) {
+    const withBal = headed.some((r) => r[4] != null);
+    const t: Table = [['Fecha', 'Comprobante', 'Descripción', 'Importe', ...(withBal ? ['Saldo'] : [])], ...headed.map((r) => (withBal ? r : r.slice(0, 4)))];
+    return { table: t, lines: lines.length, totals };
+  }
   return { table: [['Fecha', 'Comprobante', 'Descripción', ...cols.map((c) => label[c])], ...rows], lines: lines.length, totals };
 }

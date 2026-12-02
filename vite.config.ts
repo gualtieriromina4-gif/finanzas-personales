@@ -29,8 +29,13 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png}'],
+        globIgnores: ['ocr/**'],
         // El lector de PDF (pesado) se descarga la primera vez que se usa y queda guardado.
-        runtimeCaching: [{ urlPattern: /\.mjs$/, handler: 'CacheFirst', options: { cacheName: 'pdf-worker' } }],
+        runtimeCaching: [
+          { urlPattern: /\.mjs$/, handler: 'CacheFirst', options: { cacheName: 'pdf-worker' } },
+          // Lector de fotos (Tesseract): se descarga la primera vez que se lee una imagen.
+          { urlPattern: /\/ocr\//, handler: 'CacheFirst', options: { cacheName: 'ocr' } },
+        ],
       },
     }),
   ],

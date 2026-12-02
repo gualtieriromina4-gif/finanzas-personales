@@ -9,7 +9,7 @@ import type { BaseRecord } from '../../core/records';
 import { accountsRepo } from '../accounts/service';
 import type { Account } from '../accounts/model';
 import { categoriesRepo } from '../categories/service';
-import { createTxBulk, removeTxBulk, type TxFormData } from '../transactions/service';
+import { createTxBulk, removeTxBulk, accountBalances, accountHasMovements, type TxFormData } from '../transactions/service';
 import type { Posting, Transaction } from '../transactions/model';
 
 export interface ImportProfile extends BaseRecord {
@@ -239,4 +239,34 @@ export async function saveProfile(signature: string, accountId: string, mapping:
   const lastUsedAt = new Date().toISOString();
   if (prev) await profilesRepo.update(prev.id, { mapping, lastUsedAt, name });
   else await profilesRepo.create({ name, signature, accountId, mapping, lastUsedAt });
+}
+
+export class BalanceError extends Error {}
+
+/**
+ * Igualar el saldo de una cuenta al que informa el banco en una fecha (extracto, captura de la app).
+ * - Si la fecha es posterior al saldo inicial: se corrige el saldo inicial por la diferencia
+ *   (el saldo en esa fecha queda igual al del banco; lo posterior se mantiene).
+ * - Si es anterior y la cuenta no tiene movimientos: el saldo del banco pasa a ser el saldo inicial, a esa fecha.
+ */
+export async function matchBankBalance(accountId: string, date: ISODate, bank: Cents): Promise<Cents> {
+  const acc = await accountsRepo.get(accountId);
+  if (!acc) throw new BalanceError('La cuenta no existe.');
+  if (acc.openingDate <= date) {
+    const appAt = (await accountBalances([acc], date)).get(acc.id) ?? 0;
+    const delta = bank - appAt;
+    if (delta) await accountsRepo.update(acc.id, { openingBalance: acc.openingBalance + delta });
+    return delta;
+  }
+  if (await accountHasMovements(acc.id)) throw new BalanceError(`El saldo del banco es del ${date.split('-').reverse().join('/')}, anterior al saldo inicial de ${acc.name}, y la cuenta ya tiene movimientos: importá también los movimientos o cargá un extracto más reciente.`);
+  const delta = bank - acc.openingBalance;
+  await accountsRepo.update(acc.id, { openingBalance: bank, openingDate: date });
+  return delta;
+}
+
+/** Saldo de la cuenta en una fecha (para comparar con el del banco). */
+export async function balanceAt(accountId: string, date: ISODate): Promise<{ balance: Cents; canMatch: boolean; opening: ISODate }> {
+  const acc = (await accountsRepo.get(accountId))!;
+  const balance = (await accountBalances([acc], date)).get(acc.id) ?? 0;
+  return { balance, canMatch: acc.openingDate <= date || !(await accountHasMovements(acc.id)), opening: acc.openingDate };
 }

@@ -109,3 +109,21 @@ describe('conciliación de tarjeta', () => {
     expect(sinUsd.rows[1].status).toBe('no_usd');
   });
 });
+
+describe('igualar el saldo al del banco', () => {
+  it('corrige el saldo inicial por la diferencia en la fecha del banco', async () => {
+    const { matchBankBalance } = await import('../src/modules/importer/service');
+    const delta = await matchBankBalance(acc.id, today(), 1_000_500_00);
+    expect(delta).toBe(500_00);
+    expect((await accountBalances([(await accountsRepo.get(acc.id))!])).get(acc.id)).toBe(1_000_500_00);
+  });
+  it('si el saldo del banco es anterior al saldo inicial y no hay movimientos, pasa a ser el saldo inicial', async () => {
+    const { matchBankBalance } = await import('../src/modules/importer/service');
+    const d0 = addDays(today(), -20);
+    await matchBankBalance(acc.id, d0, 50_000_00);
+    const a = (await accountsRepo.get(acc.id))!;
+    expect([a.openingBalance, a.openingDate]).toEqual([50_000_00, d0]);
+    await createTx({ type: 'expense', date: today(), amount: 1_000_00, accountId: acc.id, categoryId: fb.expense, description: 'x', merchant: '', notes: '' });
+    await expect(matchBankBalance(acc.id, addDays(d0, -5), 1)).rejects.toThrow(/anterior al saldo inicial/);
+  });
+});
