@@ -27,6 +27,7 @@ export async function onboardingSteps(): Promise<Step[]> {
     getPin(),
     db.table('transactions').filter((t: { deletedAt?: string | null; source?: string }) => alive(t) && (t.source === 'manual' || t.source === 'import')).count(),
   ]);
+  const others = manualTx ? await (await import('../organize/service')).othersCount(3) : 0;
   const liquid = accounts.filter((a) => a.kind === 'liquid' && !a.archived).length;
   const backupDays = s.lastBackupAt ? diffDays(toISODate(new Date(s.lastBackupAt)), today()) : null;
   return [
@@ -34,6 +35,7 @@ export async function onboardingSteps(): Promise<Step[]> {
     { id: 'income', label: 'Sueldos y otros ingresos fijos', detail: 'Como reglas recurrentes, con el día de cobro.', href: '#/recurrentes', done: rules.some((r) => r.type === 'income') },
     { id: 'fixed', label: 'Gastos fijos (alquiler, servicios…)', detail: 'También como recurrentes; el alquiler se ajusta por ICL.', href: '#/recurrentes', done: rules.some((r) => r.type === 'expense') },
     { id: 'variable', label: 'Gasto variable del mes', detail: 'Importá un extracto o cargá un estimado en Ajustes → Proyección.', href: '#/importar', done: manualTx > 0 || (s.variableSpendMode === 'manual' && s.variableSpendManual > 0) },
+    { id: 'organize', label: 'Ordenar lo que quedó en "Otros"', detail: 'Pasalo a su categoría y creá reglas para lo próximo.', href: '#/ordenar', done: others === 0 && manualTx > 0, optional: true },
     { id: 'cards', label: 'Tarjetas de crédito', detail: 'Con lo que debés hoy y las cuotas pendientes.', href: '#/tarjetas', done: cards > 0, optional: true },
     { id: 'profile', label: 'Tu perfil de inversora', detail: 'Así el asesor ajusta las recomendaciones a vos.', href: '#/asesor/perfil', done: !!s.investorProfile },
     { id: 'budgets', label: 'Presupuestos por categoría', detail: 'La app te sugiere montos según lo que gastás.', href: '#/presupuestos', done: budgets > 0, optional: true },

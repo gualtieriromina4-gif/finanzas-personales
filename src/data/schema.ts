@@ -111,6 +111,13 @@ export const SCHEMA_VERSIONS: SchemaVersion[] = [
       localOnly: '&key',
     },
   },
+  {
+    version: 12,
+    description: 'E15 — Reglas automáticas de categoría por comercio',
+    stores: {
+      categoryRules: '&id, categoryId',
+    },
+  },
 ];
 
 export const CURRENT_SCHEMA_VERSION = SCHEMA_VERSIONS[SCHEMA_VERSIONS.length - 1].version;

@@ -135,6 +135,36 @@ export async function removeTxBulk(ids: string[]): Promise<void> {
   if (ids.length) emit('data:changed', { table: 'transactions' });
 }
 
+/**
+ * Cambia la categoría de varios gastos o ingresos en una sola transacción (ordenar en lote).
+ * `categoryFor` devuelve la categoría nueva para cada movimiento (o null para dejarlo como está).
+ * Devuelve la categoría anterior de cada movimiento modificado, para poder deshacer.
+ */
+export async function recategorizeBulk(ids: string[], categoryFor: string | ((txId: string) => string | null)): Promise<Map<string, string>> {
+  const db = getDB();
+  const prev = new Map<string, string>();
+  const at = nowISO();
+  await db.transaction('rw', [...TABLES, 'categories'], async () => {
+    for (const id of ids) {
+      const cat = typeof categoryFor === 'string' ? categoryFor : categoryFor(id);
+      if (!cat) continue;
+      const before = await getTx(id);
+      if (!before || before.tx.deletedAt || (before.tx.type !== 'expense' && before.tx.type !== 'income')) continue;
+      const c = (await db.table('categories').get(cat)) as { kind: string; deletedAt: string | null } | undefined;
+      if (!c || c.deletedAt || c.kind !== before.tx.type) throw new LedgerError('La categoría no corresponde al tipo de movimiento.');
+      const p = before.postings.find((x) => x.categoryId);
+      if (!p || p.categoryId === cat) continue;
+      prev.set(id, p.categoryId!);
+      const tx = { ...before.tx, updatedAt: at, rev: before.tx.rev + 1 };
+      await db.table('postings').update(p.id, { categoryId: cat });
+      await db.table('transactions').put(tx);
+      await writeAudit('transactions', id, 'update', before, { tx, postings: before.postings.map((x) => (x.id === p.id ? { ...x, categoryId: cat } : x)) });
+    }
+  });
+  if (prev.size) emit('data:changed', { table: 'transactions' });
+  return prev;
+}
+
 export async function getTx(id: string): Promise<TxWithPostings | undefined> {
   const db = getDB();
   const tx = (await db.table('transactions').get(id)) as Transaction | undefined;

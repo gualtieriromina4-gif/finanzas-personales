@@ -27,6 +27,7 @@ import { searchModule } from './search';
 import { reportsModule } from './reports';
 import { holidaysModule } from './holidays';
 import { securityModule } from './security';
+import { organizeModule } from './organize';
 import { settingsModule } from './settings';
 
-export const MODULES: AppModule[] = [dashboardModule, cashflowModule, reportsModule, transactionsModule, importerModule, budgetsModule, rulesModule, accountsModule, cardsModule, networthModule, goalsModule, healthModule, advisorModule, simulatorModule, marketModule, loansModule, categoriesModule, fxModule, holidaysModule, documentsModule, searchModule, securityModule, settingsModule];
+export const MODULES: AppModule[] = [dashboardModule, cashflowModule, reportsModule, transactionsModule, organizeModule, importerModule, budgetsModule, rulesModule, accountsModule, cardsModule, networthModule, goalsModule, healthModule, advisorModule, simulatorModule, marketModule, loansModule, categoriesModule, fxModule, holidaysModule, documentsModule, searchModule, securityModule, settingsModule];

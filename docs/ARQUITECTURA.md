@@ -1,6 +1,6 @@
 # Arquitectura — App de Finanzas Personales
 
-Estado: **aprobada** (29/11/2026). E0–E13 aprobadas (con E13 se completó el plan original); E14 construida, pendiente de aprobación. Etapas extra: E14 Seguridad y puesta a punto, E15 Ordenar movimientos. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
+Estado: **aprobada** (29/11/2026). E0–E14 aprobadas (con E13 se completó el plan original); E15 construida, pendiente de aprobación. Etapas extra: E14 Seguridad y puesta a punto, E15 Ordenar movimientos. Plan reordenado el 29/11/2026 al sumar el Asesor Financiero (ver `modulo-asesor-financiero.md`) y adelantar la importación de extractos.
 
 ---
 
@@ -174,7 +174,8 @@ Campos comunes: `id` (UUID), `createdAt`, `updatedAt`, `deletedAt`, `rev`. Listo
 | E11 Documentos y buscador | Aprobada y publicada |
 | E12 PDF y conciliación | Aprobada y publicada |
 | E13 Informes y salud financiera | Aprobada y publicada |
-| E14 Seguridad y puesta a punto | Construida (150 tests OK), pendiente de aprobación |
+| E14 Seguridad y puesta a punto | Aprobada y publicada |
+| E15 Ordenar movimientos | Construida (158 tests OK), pendiente de aprobación |
 
 App publicada: https://gualtieriromina4-gif.github.io/finanzas-personales/
 Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
@@ -306,3 +307,11 @@ Repositorio: https://github.com/gualtieriromina4-gif/finanzas-personales
 - Backup cifrado: AES-GCM 256 con clave PBKDF2 (250.000 iteraciones). Importar en Ajustes detecta el archivo cifrado y pide la contraseña.
 - Backup automático en carpeta (File System Access API, solo Chrome/Edge de PC): un archivo por día `finanzas-backup_AAAA-MM-DD.json`, opcionalmente cifrado. Se ejecuta al abrir la app; si el navegador pide reconfirmar el permiso, aparece una alerta para hacerlo con un toque. Una carpeta de Google Drive para PC sirve para pasar los datos al celular.
 - Widget "Primeros pasos" (orden 0.5): 10 chequeos de lo que falta cargar (cuentas, ingresos, fijos, gasto variable, perfil, mercado, backup; tarjetas, presupuestos y PIN opcionales). Se oculta desde el propio widget.
+
+### Notas de implementación E15
+- Esquema v12: `categoryRules` (frase normalizada, "contiene" o "empieza con", gasto/ingreso, categoría, cuenta opcional, activa, cantidad aplicada). Viaja en el backup y queda en la auditoría.
+- Lógica pura en `src/core/categorize.ts`: coincidencia por palabras completas sobre la descripción normalizada ("CARREFOUR" encuentra "MERPAGO*CARREFOUR 123", "CAR" no). Si varias coinciden gana la de la cuenta y después la frase más larga. Agrupación por comercio (dos primeras palabras significativas, ignorando COMPRA, MERPAGO, TRANSF, RECIBIDA, etc.).
+- Orden de sugerencia al importar: reglas → historial → palabras clave. En la carga manual, al escribir comercio o descripción, una regla completa la categoría (marcado "puesta por una regla"; si la cambiás, no se pisa).
+- Pantalla Ordenar (`/ordenar`): grupos de lo que está en "Otros" (o de todos los movimientos, para corregir), por período y búsqueda; elegir categoría y "Pasar N" cambia todos los marcados en una sola transacción (`recategorizeBulk`, con auditoría y rev) y crea la regla, que además ordena los "Otros" anteriores al período. Deshacer devuelve cada movimiento a su categoría anterior y borra la regla recién creada.
+- Pestaña Reglas: crear, editar, pausar, eliminar, vista previa de cuántos "Otros" ordenaría y "Aplicar a lo que está en Otros". Las reglas solo tocan lo que está en "Otros", salvo que se apliquen desde "Todos".
+- Aviso en el inicio con 5 o más movimientos en "Otros" en 3 meses; al terminar una importación con 3 o más sin categoría, la app ofrece ordenarlos. Paso opcional en "Primeros pasos" y botón "Ordenar" en Movimientos.

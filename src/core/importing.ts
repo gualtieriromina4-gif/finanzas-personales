@@ -62,7 +62,7 @@ export function normalizeDesc(s: string): string {
 }
 
 /** Clave corta para agrupar movimientos parecidos (primeras palabras significativas). */
-const NOISE = new Set(['COMPRA', 'DEBITO', 'DEB', 'CRED', 'CREDITO', 'PAGO', 'TARJETA', 'TARJ', 'VISA', 'MASTER', 'MASTERCARD', 'CON', 'EN', 'DE', 'LA', 'EL', 'POR', 'AUT', 'AUTOMATICO', 'OP', 'NRO', 'N', 'MP', 'MERPAGO', 'MERCADOPAGO', 'QR', 'POS']);
+const NOISE = new Set(['COMPRA', 'DEBITO', 'DEB', 'CRED', 'CREDITO', 'PAGO', 'TARJETA', 'TARJ', 'VISA', 'MASTER', 'MASTERCARD', 'CON', 'EN', 'DE', 'LA', 'EL', 'POR', 'AUT', 'AUTOMATICO', 'OP', 'NRO', 'N', 'MP', 'MERPAGO', 'MERCADOPAGO', 'QR', 'POS', 'TRANSF', 'TRANSFERENCIA', 'TRF', 'RECIBIDA', 'RECIBIDO', 'ENVIADA', 'ENVIADO', 'INMEDIATA', 'DEBIN', 'CBU', 'CVU', 'A', 'DEL', 'Y']);
 export function descKey(s: string): string {
   const words = normalizeDesc(s).split(' ').filter((w) => w.length > 1 && !NOISE.has(w) && !/^\d+$/.test(w));
   return words.slice(0, 2).join(' ');
@@ -379,10 +379,13 @@ export interface HistoryItem {
   kind: 'expense' | 'income';
 }
 
-export type Suggestion = { categoryId: string; source: 'historial' | 'palabra clave' } | null;
+export type Suggestion = { categoryId: string; source: 'regla' | 'historial' | 'palabra clave' } | null;
+
+/** Regla automática mínima que entiende el sugeridor (ver core/categorize). */
+export type SuggestRule = (description: string, kind: 'expense' | 'income', accountId: string | null) => string | null;
 
 /** Sugeridor de categorías: aprende de tus movimientos y, si no hay historial, usa palabras clave. */
-export function makeSuggester(history: HistoryItem[], categories: CatRef[]) {
+export function makeSuggester(history: HistoryItem[], categories: CatRef[], rule?: SuggestRule) {
   const exact = new Map<string, Map<string, number>>();
   const byKey = new Map<string, Map<string, number>>();
   const add = (m: Map<string, Map<string, number>>, k: string, cat: string) => {
@@ -397,7 +400,9 @@ export function makeSuggester(history: HistoryItem[], categories: CatRef[]) {
   }
   const top = (x?: Map<string, number>) => (x ? [...x.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] : undefined);
   const byName = (name: string, kind: 'expense' | 'income') => categories.find((c) => c.kind === kind && strip(c.name).toUpperCase() === strip(name).toUpperCase());
-  return (description: string, kind: 'expense' | 'income'): Suggestion => {
+  return (description: string, kind: 'expense' | 'income', accountId: string | null = null): Suggestion => {
+    const r = rule?.(description, kind, accountId);
+    if (r && categories.some((c) => c.id === r)) return { categoryId: r, source: 'regla' };
     const h = top(exact.get(`${kind}|${normalizeDesc(description)}`)) ?? top(byKey.get(`${kind}|${descKey(description)}`));
     if (h && categories.some((c) => c.id === h)) return { categoryId: h, source: 'historial' };
     const d = normalizeDesc(description);

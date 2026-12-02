@@ -129,7 +129,7 @@ export class FpTxList extends LitElement {
           <button class="icon-btn" @click=${() => this.go(1)} aria-label="Mes siguiente">${icon('chevronRight')}</button>
           ${this.month !== monthKey(today()) ? html`<button class="btn small-btn" @click=${() => { this.month = monthKey(today()); this.load(); }}>Hoy</button>` : null}
         </div>
-        <a class="btn primary hide-mobile" href="#/movimientos/nuevo">${icon('plus', 17)} Nuevo movimiento</a>
+        <div class="row"><a class="btn" href="#/ordenar">${icon('wand', 17)} Ordenar</a><a class="btn primary hide-mobile" href="#/movimientos/nuevo">${icon('plus', 17)} Nuevo movimiento</a></div>
       </div>
 
       <div class="summary">

@@ -35,6 +35,7 @@ const paths: Record<string, TemplateResult> = {
   undo: svg`<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>`,
   skip: svg`<path d="m5 5 7 7-7 7"/><path d="M15 5v14"/>`,
   ok: svg`<path d="m5 12 5 5 9-10"/>`,
+  wand: svg`<path d="m4 20 11-11"/><path d="m13 7 2-2 4 4-2 2"/><path d="M18 3v2"/><path d="M21 6h-2"/><path d="M7 4v2"/><path d="M8 5H6"/>`,
   trend: svg`<path d="M3 17 9 11l4 4 8-8"/><path d="M15 7h6v6"/>`,
   paperclip: svg`<path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/>`,
   file: svg`<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>`,

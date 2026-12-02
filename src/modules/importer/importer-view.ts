@@ -188,8 +188,11 @@ export class FpImporter extends LitElement {
       const res = await commitImport(acc, this.fileName, this.review, { expense: other('expense'), income: other('income') });
       if (this.remember && this.table && this.mapping) await saveProfile(headerSignature(this.table, this.mapping.headerRow), acc.id, this.mapping, `${acc.name} (${this.fileName.split('.').pop()?.toUpperCase()})`);
       toast(`${res.created} movimientos importados en ${acc.name}`, 'success');
+      const nocat = this.review.filter((r) => r.include && (r.type === 'expense' || r.type === 'income') && !r.categoryId).length;
       this.reset();
       await this.load();
+      if (nocat >= 3 && (await confirmDialog({ title: `${nocat} quedaron en "Otros"`, message: 'Podés pasarlos a su categoría agrupados por comercio y crear reglas para que el próximo extracto llegue ordenado.', confirmLabel: 'Ordenar ahora', cancelLabel: 'Después' })))
+        location.hash = '#/ordenar';
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e), 'danger');
     } finally {

@@ -3,6 +3,7 @@ import { Repository } from '../../data/repository';
 import { today, diffDays, addDays, type ISODate } from '../../core/dates';
 import type { Cents } from '../../core/money';
 import { displaySign } from '../../core/ledger';
+import { ruleSuggester } from '../organize/service';
 import { withFingerprints, makeSuggester, installmentOf, normalizeDesc, type ColumnMapping, type ParsedRow, type HistoryItem } from '../../core/importing';
 import type { BaseRecord } from '../../core/records';
 import { accountsRepo } from '../accounts/service';
@@ -49,7 +50,7 @@ export interface ReviewRow extends ParsedRow {
   include: boolean;
   type: 'expense' | 'income' | 'transfer';
   categoryId: string | null;
-  suggested: 'historial' | 'palabra clave' | null;
+  suggested: 'regla' | 'historial' | 'palabra clave' | null;
   toAccountId: string | null;
   /** Cuenta donde se registra (la elegida, o la de dólares de la tarjeta). */
   accountId: string;
@@ -84,7 +85,7 @@ export async function findProfile(signature: string): Promise<ImportProfile | un
  * Las filas en dólares van a `usdAccount` (cuenta en dólares de la tarjeta), si existe.
  */
 export async function prepareReview(account: Account, rows: ParsedRow[], usdAccount: Account | null = null): Promise<Review> {
-  const suggest = makeSuggester(await categoryHistory(), (await categoriesRepo.list()).filter((c) => !c.archived).map((c) => ({ id: c.id, name: c.name, kind: c.kind })));
+  const suggest = makeSuggester(await categoryHistory(), (await categoriesRepo.list()).filter((c) => !c.archived).map((c) => ({ id: c.id, name: c.name, kind: c.kind })), await ruleSuggester());
   const main = rows.filter((r) => r.currency !== 'USD' || account.currency === 'USD');
   const usd = rows.filter((r) => r.currency === 'USD' && account.currency !== 'USD');
   const a = await classify(account, main, suggest);
@@ -140,7 +141,7 @@ async function classify(account: Account, rows: ParsedRow[], suggest: ReturnType
       } else if (r.date < account.openingDate) status = 'before_opening';
     }
     const type = r.amount < 0 ? 'expense' : 'income';
-    const s = suggest(r.description, type);
+    const s = suggest(r.description, type, account.id);
     return { ...r, status, match, include: status === 'new', type, categoryId: s?.categoryId ?? null, suggested: s?.source ?? null, toAccountId: null, accountId: account.id, installment: inst };
   });
   const extra: ExtraInApp[] = postings

@@ -69,6 +69,21 @@ export class FpTxForm extends LitElement {
 
   private accounts: Account[] = [];
   private categories: Category[] = [];
+  /** La categoría la puso una regla automática (se puede cambiar; si la tocás, no se pisa). */
+  private autoCat = false;
+  private ruleTimer = 0;
+
+  private suggestFromRule() {
+    if (this.txId || this.type === 'transfer' || (this.categoryId && !this.autoCat)) return;
+    clearTimeout(this.ruleTimer);
+    this.ruleTimer = window.setTimeout(async () => {
+      const { ruleFor } = await import('../organize/service');
+      const r = await ruleFor(`${this.merchant} ${this.description}`, this.type as 'expense' | 'income', this.accountId || null);
+      if (this.categoryId && !this.autoCat) return;
+      this.autoCat = !!r;
+      this.categoryId = r?.categoryId ?? '';
+    }, 300);
+  }
 
   constructor() {
     super();
@@ -277,7 +292,7 @@ export class FpTxForm extends LitElement {
                 </select>
               </div>`
             : html`<div class="field"><label>Categoría</label>
-                <select @change=${(e: Event) => (this.categoryId = (e.target as HTMLSelectElement).value)}>
+                <select @change=${(e: Event) => { this.categoryId = (e.target as HTMLSelectElement).value; this.autoCat = false; }}>
                   <option value="" ?selected=${!this.categoryId}>Elegí una categoría…</option>
                   ${tree.map(
                     (n) => html`<optgroup label=${n.category.name}>
@@ -286,6 +301,7 @@ export class FpTxForm extends LitElement {
                     </optgroup>`,
                   )}
                 </select>
+                ${this.autoCat && this.categoryId ? html`<span class="help">✦ Puesta por una regla automática</span>` : null}
               </div>`}
           ${crossCurrency
             ? html`<div class="field"><label>Importe recibido (${to!.currency})</label>
@@ -296,10 +312,10 @@ export class FpTxForm extends LitElement {
           <div class="field"><label>Fecha</label><input type="date" .value=${this.date} @change=${(e: Event) => (this.date = (e.target as HTMLInputElement).value || today())} /></div>
           ${t !== 'transfer'
             ? html`<div class="field"><label>${t === 'income' ? 'Origen (opcional)' : 'Comercio (opcional)'}</label>
-                <input .value=${this.merchant} placeholder=${t === 'income' ? 'Ej: empleador' : 'Ej: Vea, YPF'} @input=${(e: Event) => (this.merchant = (e.target as HTMLInputElement).value)} />
+                <input .value=${this.merchant} placeholder=${t === 'income' ? 'Ej: empleador' : 'Ej: Vea, YPF'} @input=${(e: Event) => { this.merchant = (e.target as HTMLInputElement).value; this.suggestFromRule(); }} />
               </div>`
             : null}
-          <div class="field"><label>Descripción (opcional)</label><input .value=${this.description} @input=${(e: Event) => (this.description = (e.target as HTMLInputElement).value)} /></div>
+          <div class="field"><label>Descripción (opcional)</label><input .value=${this.description} @input=${(e: Event) => { this.description = (e.target as HTMLInputElement).value; this.suggestFromRule(); }} /></div>
         </div>
         ${t === 'expense' && from?.subtype === 'card' && !this.txId
           ? html`<p class="small hint-cuotas">¿Es en cuotas? <a href="#/cuotas/nueva?cuenta=${from.id}">Cargala como compra en cuotas</a> y se generan solas.</p>`
